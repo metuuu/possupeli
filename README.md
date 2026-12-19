@@ -21,6 +21,14 @@ npm run dev        # serves src/ at http://localhost:8080
 
 ES modules don't load from `file://`, so use the dev server instead of opening `index.html` directly. Any static server works.
 
+## Deploy
+
+```bash
+npm run deploy     # build + upload to the Amplify app behind example.com
+```
+
+`scripts/deploy.sh` uses the AWS CLI with the `your-aws-profile` profile (override with `AWS_PROFILE`) and the Amplify app `your-amplify-app-id` (override with `AMPLIFY_APP_ID`). Sign in first with `aws sso login --profile your-aws-profile`.
+
 ## Build for AWS Amplify Hosting
 
 ```bash
