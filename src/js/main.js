@@ -21,12 +21,12 @@ const wait = (ms) => sleep(ms * (0.5 + speed()));
 // ---- Pelaajat ----
 const P = WATCH
   ? [
-      { name: "Claude", kind: "claude", scheme: "claude", color: "var(--claude)" },
-      { name: `Botti ${BOT_LIMIT}`, kind: "bot", limit: BOT_LIMIT, scheme: "blue", color: "var(--you)" },
+      { name: "Claude", kind: "claude", scheme: "blue", color: "var(--claude)" },
+      { name: `Botti ${BOT_LIMIT}`, kind: "bot", limit: BOT_LIMIT, scheme: "pink", color: "var(--pink)" },
     ]
   : [
-      { name: "Sinä", kind: "human", scheme: "blue", color: "var(--you)" },
-      { name: "Claude", kind: "claude", scheme: "claude", color: "var(--claude)" },
+      { name: "Sinä", kind: "human", scheme: "pink", color: "var(--you)" },
+      { name: "Claude", kind: "claude", scheme: "blue", color: "var(--claude)" },
     ];
 
 const POSE = { sn: "Kyljellään", sd: "Kyljellään", rb: "Selällään", tr: "Jaloillaan", so: "Kärsällään", lj: "Poskellaan" };
@@ -78,8 +78,7 @@ function renderBoard() {
   }
 }
 function renderPot(bump) {
-  const pot = $("pot"), me = G ? P[G.p] : P[0];
-  pot.style.setProperty("--c", me.kind === "human" ? "var(--gold)" : me.color);
+  const me = G ? P[G.p] : P[0];
   $("potLabel").textContent = !G || me.kind === "human" ? "Vuoron pisteet" : me.kind === "claude" ? "Clauden vuoro" : "Botin vuoro";
   $("potVal").textContent = G ? G.k : 0;
   if (bump) restartAnim($("potVal"), "bump");
@@ -121,6 +120,35 @@ function addFloat(pt, pts, label, color, big) {
   el.style.cssText = `left:${pt.x}px;top:${pt.y}px;--c:${color}`;
   el.innerHTML = `<span class="f-pts">+${pts}</span><span class="f-lbl">${label}</span>`;
   floats.append(el);
+  return el;
+}
+// Pisteluku irtoaa omasta kellujastaan ja liukuu kaarena pottiin muuttuen kullaksi; asennon nimi häipyy paikalleen.
+function sendToPot(els) {
+  const lbls = els.map((el) => el.querySelector(".f-lbl"));
+  lbls.forEach((l) => l.classList.add("gone"));
+  if (reduceMq.matches) { els.forEach((el) => el.classList.add("out")); return Promise.resolve(); }
+  const pr = $("potVal").getBoundingClientRect(), to = { x: pr.left + pr.width / 2, y: pr.top + pr.height / 2 };
+  const endScale = parseFloat(getComputedStyle($("potVal")).fontSize) / 48 * 0.8;
+  const dur = 620 * (0.5 + speed());
+  return Promise.all(els.map((el, i) => {
+    const num = el.querySelector(".f-pts"), r = num.getBoundingClientRect(), cs = getComputedStyle(num);
+    const from = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    const size = parseFloat(cs.fontSize);
+    num.classList.add("moving");
+    Object.assign(num.style, { left: from.x + "px", top: from.y + "px", fontSize: size + "px" });
+    stage.append(num);
+    const mid = { x: from.x + (to.x - from.x) * 0.25, y: from.y + (to.y - from.y) * 0.65 };
+    const gold = "0 3px 0 rgba(0,0,0,.4), 0 0 22px rgba(242,184,75,.6)";
+    const k = endScale * 48 / size;
+    const a = num.animate([
+      { left: from.x + "px", top: from.y + "px", color: cs.color, textShadow: cs.textShadow, transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+      { left: mid.x + "px", top: mid.y + "px", color: "#f2b84b", textShadow: gold, transform: `translate(-50%,-50%) scale(${(1 + k) / 2})`, opacity: 1, offset: 0.55 },
+      { left: to.x + "px", top: to.y + "px", color: "#f2b84b", textShadow: gold, transform: `translate(-50%,-50%) scale(${k})`, opacity: 1, offset: 0.92 },
+      { left: to.x + "px", top: to.y + "px", color: "#f2b84b", textShadow: gold, transform: `translate(-50%,-50%) scale(${k})`, opacity: 0 },
+    ], { duration: dur, delay: i * 90, easing: "cubic-bezier(.45,0,.25,1)", fill: "both" });
+    const done = () => { num.remove(); el.remove(); };
+    return a.finished.then(done, done);
+  })).then(() => restartAnim($("pot"), "hit"));
 }
 function addChip(pt, text) {
   const el = document.createElement("span");
@@ -187,17 +215,13 @@ async function resolve(r, instant) {
   }
   // Pisteet
   const glow = who.kind === "human" ? P[me].color : who.color;
-  let src;
   if (!instant) {
-    if (isSide(r.a) && isSide(r.b)) { src = mid(); addFloat(src, 1, "Samalla kyljellä", glow, false); }
-    else if (r.a === r.b) { src = mid(); addFloat(src, q.pts, `Tupla · ${POSE[r.a].toLowerCase()}`, glow, true); }
-    else {
-      const pts = [];
-      [r.a, r.b].forEach((x, i) => { if (!isSide(x)) { const p = pigPoint(i); pts.push(p); addFloat(p, VAL[x], POSE[x], glow, false); } });
-      src = pts.length === 1 ? pts[0] : { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
-    }
+    const els = [];
+    if (isSide(r.a) && isSide(r.b)) els.push(addFloat(mid(), 1, "Samalla kyljellä", glow, false));
+    else if (r.a === r.b) els.push(addFloat(mid(), q.pts, `Tupla · ${POSE[r.a].toLowerCase()}`, glow, true));
+    else [r.a, r.b].forEach((x, i) => { if (!isSide(x)) els.push(addFloat(pigPoint(i), VAL[x], POSE[x], glow, false)); });
     await wait(650);
-    await fly({ x: src.x, y: src.y - 40 }, $("potVal"), "+" + q.pts);
+    await sendToPot(els);
   }
   G.k += q.pts;
   renderPot(!instant); renderBoard();

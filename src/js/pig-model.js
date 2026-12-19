@@ -4,7 +4,7 @@ import * as THREE from "../vendor/three.module.js";
 import { PIG, S, CX } from "./physics.js";
 
 export const COLORS = {
-  claude: { body: 0xf7a1b5, accent: 0xe0738f, hoof: 0x8c3550 },
+  pink: { body: 0xf7a1b5, accent: 0xe0738f, hoof: 0x8c3550 },
   blue: { body: 0x86b2ec, accent: 0x4d82c6, hoof: 0x2a4670 },
 };
 
@@ -61,11 +61,17 @@ function tailGeometry(x0) {
 
 const plastic = (color) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 });
 
+// Pyörähdyskappale pehmeästä profiilista [säde, korkeus], suljettu ala- ja yläpäästä
+function latheGeometry(pts, y0, y1, n) {
+  const curve = new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(n);
+  return new THREE.LatheGeometry([new THREE.Vector2(0, y0), ...curve, new THREE.Vector2(0, y1)], 32);
+}
+
 export function makePigMesh(p = PIG) {
   const g = new THREE.Group(), inner = new THREE.Group();
   inner.position.x = -CX;
   g.add(inner);
-  const m = plastic(COLORS.claude.body), m2 = plastic(COLORS.claude.accent), m3 = plastic(COLORS.claude.hoof);
+  const m = plastic(COLORS.pink.body), m2 = plastic(COLORS.pink.accent), m3 = plastic(COLORS.pink.hoof);
   const dark = new THREE.MeshStandardMaterial({ color: 0x24101a, roughness: 0.3 });
   const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
   const add = (geo, mat, x, y, z) => {
@@ -100,13 +106,17 @@ export function makePigMesh(p = PIG) {
     ear.quaternion.copy(q);
     ear.scale.setScalar(base.distanceTo(tip) / 0.5);
   }
-  // Jalat sorkkineen (samat paikat kuin törmäyslaatikoilla)
-  const legG = new THREE.CylinderGeometry(0.16, 0.13, 0.48, 18), hoofG = new THREE.CylinderGeometry(0.135, 0.14, 0.09, 18);
+  // Jalat sorkkineen (samat paikat kuin törmäyslaatikoilla; vain ulkonäkö, törmäysmalli ei muutu).
+  // Paksu reisi sulautuu vartaloon, kapenee nilkkaan ja päättyy pyöreään, halkiolliseen sorkkaan.
+  const legG = latheGeometry([[0.166, -0.21], [0.168, -0.1], [0.185, 0.05], [0.212, 0.2], [0.24, 0.34], [0.2, 0.46], [0.08, 0.5]], -0.21, 0.5, 40);
+  const hoofG = latheGeometry([[0.12, -0.045], [0.16, -0.032], [0.175, 0], [0.174, 0.05], [0.169, 0.085]], -0.045, 0.085, 16);
+  const cleftG = new THREE.BoxGeometry(0.03, 0.09, 0.025);
   const ly = -p.h - p.legP;
   for (const x of [-0.7, 0.7]) for (const zz of [-1, 1]) {
     const z = zz * (x > 0 ? p.lz : 0.4);
-    add(legG, m, x, ly + 0.09 + 0.24, z);
+    add(legG, m, x, ly + 0.33, z);
     add(hoofG, m3, x, ly + 0.045, z);
+    add(cleftG, dark, x + 0.165, ly + 0.06, z).castShadow = false;
   }
   add(tailGeometry(-(p.bx * 0.45 + (p.h + p.w) / 2)), m2, 0, 0, 0);
   // Täplä toisessa kyljessä (+z)

@@ -9,8 +9,10 @@
   --line: rgba(255, 255, 255, 0.08);
   --ink: #fbeff3;
   --mute: #d9bcc7;
-  --you: #7fb2e8;
-  --claude: #f48fa8;
+  --pink: #f48fa8;
+  --blue: #7fb2e8;
+  --you: var(--pink);
+  --claude: var(--blue);
   --gold: #f2b84b;
   --gold-ink: #2a0f17;
   --bad: #ff8a90;

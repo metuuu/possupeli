@@ -5,7 +5,8 @@
 .back:hover { background: rgba(255, 255, 255, .1); }
 .back svg { width: 18px; height: 18px; }
 .brand { display: flex; align-items: center; gap: 8px; font: 800 22px var(--display); }
-.brand svg { width: 26px; height: 26px; }
+.brand svg { width: 30px; height: 30px; }
+.brand em { font-style: normal; color: var(--pink); }
 .intro { display: flex; flex-direction: column; gap: 10px; }
 .intro h1 { font-size: clamp(36px, 6vw, 52px); }
 .intro p { margin: 0; font-size: 17px; color: var(--mute); max-width: 640px; }
@@ -38,7 +39,7 @@ p.muted, p.sm { margin: 0; }
 .split { display: flex; height: 32px; border-radius: 8px; overflow: hidden; font-size: 13px; font-weight: 700; background: rgba(255, 255, 255, .06); }
 .split div { display: flex; align-items: center; padding: 0 10px; white-space: nowrap; overflow: hidden; transition: width .4s; }
 .split .c { background: var(--claude); color: var(--gold-ink); }
-.split .b { flex: 1; background: #3a6ea5; color: #fff; justify-content: flex-end; }
+.split .b { flex: 1; background: #b04a68; color: #fff; justify-content: flex-end; }
 .modes { display: grid; grid-template-columns: 48px minmax(0, 1fr) 60px; align-items: center; gap: 10px 12px; font-size: 14px; }
 .modes .lim { font: 800 26px var(--display); text-align: center; border-radius: 8px; background: rgba(242, 184, 75, .16); color: var(--gold); }
 .modes .pct { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
