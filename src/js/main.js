@@ -2,6 +2,7 @@
 import { createWorld, startThrow, stepThrow, classify, DT } from "./physics.js";
 import { createScene } from "./scene.js";
 import { score, MODES, claudeMode, WIN } from "./rules.js";
+import * as sound from "./audio.js";
 
 const $ = (id) => document.getElementById(id);
 const reduceMq = matchMedia("(prefers-reduced-motion: reduce)");
@@ -40,19 +41,45 @@ let view = null;
 try { view = createScene(stage); } catch (e) { console.warn("3D ei käytettävissä", e); }
 const W = createWorld();
 
+// Osumaäänet: uusi kosketus possun osan ja pöydän, reunan tai toisen possun välillä soittaa äänen iskunopeuden mukaan.
+let contacts = new Map();
+const lastHit = {};
+function listen(W, t) {
+  const cur = new Map();
+  for (const c of W.w.contacts) {
+    const ia = W.pigs.indexOf(c.bi), ib = W.pigs.indexOf(c.bj);
+    if (ia < 0 && ib < 0) continue;
+    const key = c.si.id + ":" + c.sj.id, v = Math.abs(c.getImpactVelocityAlongNormal()), had = cur.get(key);
+    if (!had || had.v < v) cur.set(key, { v, kind: ia >= 0 && ib >= 0 ? "pigs" : c.bi === W.wall || c.bj === W.wall ? "rim" : "table", pig: ia >= 0 ? ia : ib });
+  }
+  for (const [key, h] of cur) {
+    // Mitattu: pöytäosumat 0–6,5, possujen väliset 0–2 (pelin yksiköissä)
+    const pigs = h.kind === "pigs", min = pigs ? 0.3 : 0.5;
+    if (contacts.has(key) || h.v < min) continue;
+    const id = h.kind + h.pig;
+    if (t - (lastHit[id] || 0) < 40) continue;
+    lastHit[id] = t;
+    sound.hit(h.kind, (h.v - min) / (pigs ? 1.8 : 5.5), h.pig);
+  }
+  contacts = cur;
+}
 function throwPigs(scheme, alive, instant) {
   return new Promise((res) => {
     view?.color(scheme);
     startThrow(W);
     if (instant || reduceMq.matches || !view) { while (!stepThrow(W)); view?.sync(W); return res(classify(W)); }
+    contacts = new Map();
+    sound.duck(true);
+    sound.hit("pigs", 0.12);
     let last = performance.now(), acc = 0;
+    const end = (r) => { sound.duck(false); res(r); };
     (function frame(now) {
-      if (!alive()) return res(null);
+      if (!alive()) return end(null);
       acc += Math.min(0.05, (now - last) / 1000) / speed(); last = now;
       let done = false;
-      while (acc >= DT && !done) { acc -= DT; done = stepThrow(W); }
+      while (acc >= DT && !done) { acc -= DT; done = stepThrow(W); listen(W, now); }
       view.sync(W);
-      if (done) res(classify(W)); else requestAnimationFrame(frame);
+      if (done) end(classify(W)); else requestAnimationFrame(frame);
     })(last);
   });
 }
@@ -148,7 +175,7 @@ function sendToPot(els) {
     ], { duration: dur, delay: i * 90, easing: "cubic-bezier(.45,0,.25,1)", fill: "both" });
     const done = () => { num.remove(); el.remove(); };
     return a.finished.then(done, done);
-  })).then(() => restartAnim($("pot"), "hit"));
+  })).then(() => { sound.cue("pot"); restartAnim($("pot"), "hit"); });
 }
 function addChip(pt, text) {
   const el = document.createElement("span");
@@ -188,6 +215,7 @@ async function resolve(r, instant) {
   if (r.reroll) {
     if (!instant) {
       banner("info", "Uusintaheitto", WHY[r.why] || "");
+      sound.cue("reroll");
       setTimeout(() => { if ($("bannerTitle").textContent === "Uusintaheitto") $("banner").hidden = true; }, 1800);
     }
     say("Uusintaheitto.");
@@ -196,7 +224,7 @@ async function resolve(r, instant) {
   if (r.bacon) {
     const lost = G.s[me] + G.k;
     G.s[me] = 0; G.k = 0;
-    if (!instant) { banner("bad", "Possut koskettaa", lost ? `Kaikki ${lost} pistettä menetetty` : "Kaikki pisteet menetetty"); stage.classList.add("lost"); }
+    if (!instant) { sound.cue("bacon"); banner("bad", "Possut koskettaa", lost ? `Kaikki ${lost} pistettä menetetty` : "Kaikki pisteet menetetty"); stage.classList.add("lost"); }
     render(); restartAnim($("sc" + me), "bump");
     say(`${who.name}: possut koskettaa, kaikki pisteet menetetty.`);
     return "bacon";
@@ -207,6 +235,7 @@ async function resolve(r, instant) {
     if (!instant) {
       [r.a, r.b].forEach((x, i) => addChip(pigPoint(i, 0.9), x === "sd" ? "Täplä ylhäällä" : "Täplä alhaalla"));
       banner("bad", "Eri kyljet", lost ? `Vuoron ${lost} pistettä menetetty` : "Vuoro päättyy");
+      sound.cue("out");
       stage.classList.add("lost");
       $("pot").classList.add("lost");
     }
@@ -220,6 +249,7 @@ async function resolve(r, instant) {
     if (isSide(r.a) && isSide(r.b)) els.push(addFloat(mid(), 1, "Samalla kyljellä", glow, false));
     else if (r.a === r.b) els.push(addFloat(mid(), q.pts, `Tupla · ${POSE[r.a].toLowerCase()}`, glow, true));
     else [r.a, r.b].forEach((x, i) => { if (!isSide(x)) els.push(addFloat(pigPoint(i), VAL[x], POSE[x], glow, false)); });
+    sound.cue(r.a === r.b && !isSide(r.a) ? "double" : "points", q.pts);
     await wait(650);
     await sendToPot(els);
   }
@@ -233,6 +263,7 @@ async function resolve(r, instant) {
 // Siirtää vuoron pisteet pelaajalle. Palauttaa true, jos peli päättyi.
 async function bank(instant) {
   const me = G.p, k = G.k;
+  if (k) sound.cue("bank");
   if (!instant && k) await fly(centerOf($("potVal")), $("sc" + me), "+" + k);
   G.s[me] += k; G.k = 0;
   render(); if (k) restartAnim($("sc" + me), "bump");
@@ -244,6 +275,7 @@ const centerOf = (el) => { const r = el.getBoundingClientRect(); return { x: r.l
 
 function nextTurn() {
   G.p = 1 - G.p; G.k = 0; G.busy = false; G.skip = false;
+  sound.setTurn(P[G.p].kind === "claude");
   render();
   startTurn(true);
 }
@@ -252,8 +284,8 @@ function startTurn(changed) {
   if (P[G.p].kind === "human") {
     render();
     view?.color(P[G.p].scheme); view?.render();
-    if (changed) { clearFx(); banner("info", "Sinun vuorosi"); setTimeout(() => { if ($("bannerTitle").textContent === "Sinun vuorosi") $("banner").hidden = true; }, 1100); }
-  } else aiTurn();
+    if (changed) { sound.cue("yourTurn"); clearFx(); banner("info", "Sinun vuorosi"); setTimeout(() => { if ($("bannerTitle").textContent === "Sinun vuorosi") $("banner").hidden = true; }, 1100); }
+  } else { if (changed) sound.cue("claudeTurn"); aiTurn(); }
 }
 
 // ---- Pelaaja ----
@@ -293,7 +325,7 @@ async function aiTurn() {
     if (!ok()) return;
     if (o === "reroll") { if (!G.skip) await wait(700); continue; }
     if (o === "bacon" || o === "out") {
-      if (G.skip) banner("bad", o === "bacon" ? "Possut koskettaa" : "Eri kyljet", o === "bacon" ? `${who.name} menetti kaikki pisteet` : `${who.name} menetti vuoron pisteet`);
+      if (G.skip) { sound.cue(o); banner("bad", o === "bacon" ? "Possut koskettaa" : "Eri kyljet", o === "bacon" ? `${who.name} menetti kaikki pisteet` : `${who.name} menetti vuoron pisteet`); }
       await wait(1500); if (ok()) nextTurn(); return;
     }
     if (G.k >= limit || G.s[me] + G.k >= WIN) {
@@ -316,6 +348,7 @@ function newGame() {
   gameId++;
   G = { id: gameId, s: [0, 0], p: starter, k: 0, over: false, busy: false, skip: false };
   starter = 1 - starter;
+  sound.setTurn(P[G.p].kind === "claude");
   clearFx(); render(); view?.color(P[G.p].scheme); view?.render();
   if (P[G.p].kind === "human") { render(); say("Sinä aloitat."); }
   else aiTurn();
@@ -335,6 +368,7 @@ async function gameOver(winner) {
   }
   $("again").textContent = human ? "Uusi peli" : "Uusi ottelu";
   if (!human) { $("overLink").textContent = "Pelaa itse"; $("overLink").href = "./"; }
+  sound.cue(human && winner !== 0 ? "lose" : "win");
   $("over").showModal();
 }
 
@@ -354,6 +388,22 @@ $("openRules").addEventListener("click", () => { $("menu").close(); $("rules").s
 $("newGame").addEventListener("click", newGame);
 $("again").addEventListener("click", newGame);
 if (WATCH) { $("playLink").hidden = false; $("newGameTxt").textContent = "Uusi ottelu"; document.title = "Claude vs botti · Possupeli"; }
+
+// ---- Äänet ----
+function renderSound() {
+  $("sfxSw").setAttribute("aria-checked", sound.prefs.sfx);
+  $("musicSw").setAttribute("aria-checked", sound.prefs.music);
+  $("muteBtn").setAttribute("aria-pressed", sound.prefs.muted);
+  $("muteBtn").setAttribute("aria-label", sound.prefs.muted ? "Palauta äänet" : "Mykistä");
+}
+sound.onChange(renderSound);
+renderSound();
+const toggle = (key) => { sound.unlock(); if (sound.prefs.muted) sound.set("muted", false); sound.set(key, !sound.prefs[key]); };
+$("sfxSw").addEventListener("click", () => { toggle("sfx"); if (sound.prefs.sfx) sound.cue("pot"); });
+$("musicSw").addEventListener("click", () => toggle("music"));
+$("muteBtn").addEventListener("click", () => { sound.unlock(); sound.set("muted", !sound.prefs.muted); });
+// Selain sallii äänen vasta ensimmäisen kosketuksen tai näppäimen jälkeen.
+for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => sound.unlock(), { capture: true });
 
 // ---- Ohjaimet ----
 $("throw").addEventListener("click", humanThrow);

@@ -46,6 +46,8 @@
     <div class="hud-btns">
       <button class="hud-btn desk" id="rulesBtn" aria-label="Säännöt"><span class="q" aria-hidden="true">?</span></button>
       <i class="hud-sep desk" aria-hidden="true"></i>
+      <button class="hud-btn desk" id="muteBtn" aria-label="Mykistä" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+      <i class="hud-sep desk" aria-hidden="true"></i>
       <button class="hud-btn" id="menuBtn" aria-label="Valikko">
         <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 5h16M3 11h16M3 17h10"/></svg>
       </button>
@@ -94,6 +96,16 @@
       <button role="radio" data-speed="fast">Nopea</button>
     </div>
   </div>
+  <button class="row-btn" id="sfxSw" role="switch" aria-checked="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
+    <span class="grow">Äänet</span>
+    <i class="sw" aria-hidden="true"></i>
+  </button>
+  <button class="row-btn" id="musicSw" role="switch" aria-checked="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+    <span class="grow">Musiikki</span>
+    <i class="sw" aria-hidden="true"></i>
+  </button>
   <button class="row-btn" id="openRules">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>
     <span class="grow">Säännöt</span>

@@ -3,6 +3,7 @@
 A browser game of *Heitä sikaa* (Pass the Pigs). The pigs are thrown with a physics engine, and the score is read from the pose they come to rest in. Play against Claude's risk strategy on a phone or desktop. The UI is in Finnish.
 
 - **Game** (`index.html`): a full-screen table with a minimal HUD. Points rise from the pigs and fly into the turn total. Controls: *Heitä* (Space, or tap the table) and *Pankkiin* (Enter). Speed is in the menu: Hidas, Normaali (default) and Nopea.
+- **Sound** (`js/audio.js`): everything is synthesized with the Web Audio API, so there are no audio files. Every new contact between a pig part and the table, rim or other pig plays a hit whose loudness and brightness follow the impact speed from the physics. Game events have short cues. Two music loops play all the time and crossfade on each turn: *Ilta-lounge* on your turn, *Possupolkka* on Claude's. The menu has Äänet and Musiikki switches, and desktop has a mute button; all three are remembered.
 - **Watch mode** (`index.html?katso`, optional `&raja=30`): Claude plays a fixed-limit bot on the physics table.
 - **Statistics** (`stats.html`): Claude vs bot simulations, solo-game turn counts, bank-limit comparison and the pose table (physics pigs vs real pigs).
 
@@ -61,6 +62,7 @@ src/
   js/main.js          game controller: play against Claude, or ?katso for Claude vs bot
   js/physics.js       pig collider, table, throw, rest detection, pose classification (shared with tools/)
   js/pig-model.js     visual pig: rounded body, lathe snout, floppy ears, hooves, curly tail
+  js/audio.js         synthesized hit sounds, game cues and the two crossfading music loops
   js/scene.js         renderer, lights, table, camera that frames the table for any screen shape
   js/rules.js         scoring, Claude's strategy, probability models for statistics
   js/stats.js         statistics page: simulations (Claude vs bot, solo game, limit comparison) and pose table
