@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#170b11">
+<title>Tilastot ja simulaatiot · Possupeli</title>
+<meta name="description" content="Possupelin tilastot: Claude vastaan botti, yksinpelin vuoromäärät ja fysiikkapossujen asennot verrattuna oikeisiin possuihin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/stats.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cellipse cx='46' cy='55' rx='38' ry='28' fill='%23f48fa8'/%3E%3Ccircle cx='78' cy='45' r='20' fill='%23f48fa8'/%3E%3Cellipse cx='94' cy='48' rx='6' ry='9' fill='%23c8546f'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <a class="back" href="./">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      Takaisin peliin
+    </a>
+    <span class="brand">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="46" cy="55" rx="38" ry="28" fill="#F48FA8"/><circle cx="78" cy="45" r="20" fill="#F48FA8"/><ellipse cx="94" cy="48" rx="6" ry="9" fill="#C8546F"/></svg>
+      Possupeli
+    </span>
+  </header>
+
+  <div class="intro">
+    <h1>Tilastot ja simulaatiot</h1>
+    <p>Kymmeniätuhansia simuloituja pelejä. Todennäköisyydet on mitattu fysiikkapossujen koeheitoista.</p>
+  </div>
+
+  <nav class="chips" aria-label="Osiot">
+    <a href="#duel">Claude vs botti</a>
+    <a href="#solo">Yksinpeli</a>
+    <a href="#poses">Asennot</a>
+    <a href="#watch">Katso ottelu</a>
+  </nav>
+
+  <div class="model">
+    <span id="pmLbl">Todennäköisyydet</span>
+    <div class="seg" role="radiogroup" aria-labelledby="pmLbl" id="pm">
+      <button role="radio" data-model="phys" aria-checked="true">Fysiikkapossut</button>
+      <button role="radio" data-model="real" aria-checked="false">Oikeat possut</button>
+    </div>
+  </div>
+
+  <section id="duel">
+    <h2>Claude vs botti</h2>
+    <div class="controls">
+      <label>Pelejä
+        <select id="dn"><option value="20000">20 000</option><option value="100000" selected>100 000</option><option value="300000">300 000</option></select>
+      </label>
+      <label>Botin pankkiraja
+        <select id="bt"></select>
+      </label>
+      <span class="prog" id="dprog" aria-live="polite"></span>
+      <button class="btn btn-primary sm" id="drun">Simuloi</button>
+    </div>
+    <div class="cards">
+      <div class="card kpi">
+        <span class="eyebrow">Clauden voitot</span>
+        <b class="kpi-val" id="win">…</b>
+        <span class="muted" id="winSub">Lasketaan…</span>
+      </div>
+      <div class="card">
+        <span class="eyebrow">Aloittajan vaikutus</span>
+        <div class="split-wrap"><span>Claude aloittaa</span><div class="split" id="sp0"></div></div>
+        <div class="split-wrap"><span>Botti aloittaa</span><div class="split" id="sp1"></div></div>
+      </div>
+      <div class="card">
+        <span class="eyebrow">Clauden pelitapa</span>
+        <div class="modes" id="modes"></div>
+        <span class="muted sm">Pankkiraja valitaan vuoron alussa. Osuus Clauden vuoroista.</span>
+      </div>
+    </div>
+    <div class="nums" id="dnums"></div>
+  </section>
+
+  <section id="solo">
+    <h2>Yksinpeli: montako vuoroa sataan?</h2>
+    <div class="cards">
+      <div class="card wide">
+        <span class="eyebrow">Pankkirajojen vertailu</span>
+        <div class="bars" id="cmp"><span class="muted">Lasketaan…</span></div>
+        <span class="muted sm">Keskiarvo, 20 000 peliä rajaa kohden. Lyhyempi on parempi.</span>
+      </div>
+      <div class="card wide">
+        <div class="hist-head">
+          <span class="eyebrow">Vuoromäärien jakauma</span>
+          <label class="range">Raja <b id="thVal">20</b><input type="range" id="th" min="5" max="60" step="1" value="20"></label>
+        </div>
+        <div class="hist" id="hist"></div>
+        <div class="axis" id="axis"></div>
+        <span class="muted sm" id="soloSub">Lasketaan…</span>
+        <div class="nums" id="nums"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="poses">
+    <div class="sec-head">
+      <h2>Asennot: fysiikka vs oikeat possut</h2>
+      <button class="btn btn-ghost sm" id="meas">Heitä 300 koeheittoa</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Asento</th><th class="n">Fysiikkapossut</th><th class="n">Oikeat possut</th></tr></thead>
+        <tbody id="ptab"></tbody>
+      </table>
+    </div>
+    <p class="muted sm" id="mnote" aria-live="polite"></p>
+    <p class="muted sm">Oikeiden possujen luvut: John Kern, 2006 (koskettaminen on arvio). Fysiikkapossun törmäysmuodon mittasuhteet on haettu tuhansilla koeheitoilla niin, että asennot osuvat lähelle oikeita possuja.</p>
+  </section>
+
+  <section id="watch" class="cta">
+    <div>
+      <h2>Katso ottelu</h2>
+      <p class="muted">Claude pelaa bottia vastaan oikealla fysiikkapöydällä.</p>
+    </div>
+    <a class="btn btn-primary" id="watchLink" href="./?katso">Aloita ottelu</a>
+  </section>
+
+  <footer class="muted sm">Fysiikka: cannon-es · 3D: three.js (MIT)</footer>
+</div>
+<script type="module" src="js/stats.js"></script>
+</body>
+</html>

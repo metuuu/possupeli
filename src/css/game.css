@@ -1,0 +1,188 @@
+/* Pelinäkymä: koko ruudun pöytä ja sen päällä kelluva HUD */
+body.game { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+.stage {
+  position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(ellipse at 50% 45%, #3a1624 0%, #1a0b12 70%);
+}
+.stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+.stage.busy > canvas { cursor: default; }
+
+/* ---- Yläosa ---- */
+.hud-top {
+  position: absolute; z-index: 2; left: 32px; right: 32px; top: max(24px, env(safe-area-inset-top));
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 16px; pointer-events: none;
+}
+.hud-top > * { pointer-events: auto; }
+.brand { display: flex; align-items: center; gap: 10px; height: 48px; color: var(--ink); text-decoration: none; justify-self: start; }
+.brand svg { width: 34px; height: 34px; }
+.brand span { font: 800 26px var(--display); }
+.hud-btns { display: flex; gap: 8px; justify-self: end; }
+
+.board { display: flex; align-items: stretch; gap: 12px; }
+.target { display: flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--mute); }
+.player {
+  --c: var(--you);
+  width: 260px; padding: 12px 16px 14px; border-radius: 16px; background: var(--glass-soft);
+  box-shadow: inset 0 0 0 1px var(--line); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px;
+  transition: box-shadow .3s, background .3s;
+}
+.player.on { background: var(--glass); box-shadow: inset 0 0 0 2px var(--c), 0 8px 24px rgba(0, 0, 0, .35); }
+.pl-head { display: flex; flex-direction: column; gap: 2px; }
+.pl-state { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); min-height: 18px; }
+.player.on .pl-state { color: var(--c); }
+.pl-name { font-weight: 700; font-size: 17px; }
+.pl-score { font: 800 40px/1 var(--display); font-variant-numeric: tabular-nums; }
+.pl-score.bump { animation: bump .45s ease-out; }
+.pl-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); position: relative; overflow: hidden; }
+.pl-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; transition: width .5s ease, left .5s ease; }
+.pl-bar .fill { background: var(--c); border-radius: 3px; }
+.pl-bar .pend { background: var(--c); opacity: .4; }
+
+/* ---- Pisteet, jotka nousevat possuista ---- */
+.floats { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.float {
+  --c: var(--you);
+  position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center;
+  animation: rise .55s cubic-bezier(.2, .9, .3, 1.25) both; transition: opacity .35s;
+}
+.float.out { opacity: 0; }
+.f-pts { font: 800 48px/1 var(--display); color: #fff; text-shadow: 0 3px 0 rgba(0, 0, 0, .35), 0 0 24px var(--c); }
+.float.big .f-pts { font-size: 60px; color: var(--gold); text-shadow: 0 3px 0 rgba(0, 0, 0, .4), 0 0 28px rgba(242, 184, 75, .5); }
+.f-lbl, .chip {
+  font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+  padding: 3px 10px; border-radius: 999px; background: rgba(23, 11, 17, .85);
+}
+.chip { position: absolute; transform: translate(-50%, -100%); letter-spacing: .03em; text-transform: none; animation: fade .3s both; transition: opacity .35s; }
+.chip.out { opacity: 0; }
+.fly { position: absolute; z-index: 3; transform: translate(-50%, -50%); font: 800 30px/1 var(--display); color: var(--gold); text-shadow: 0 2px 0 rgba(0, 0, 0, .4); pointer-events: none; }
+
+@keyframes rise { from { transform: translate(-50%, calc(-100% + 24px)); opacity: 0; } to { transform: translate(-50%, -100%); opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { translate: 0; } 25% { translate: -7px; } 75% { translate: 7px; } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+@keyframes pop { from { transform: translate(-50%, -50%) scale(.85); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+
+/* ---- Ilmoitukset keskellä pöytää ---- */
+.banner {
+  position: absolute; z-index: 2; left: 50%; top: 56%; transform: translate(-50%, -50%);
+  width: min(340px, calc(100vw - 48px)); padding: 18px 20px; border-radius: 20px; text-align: center;
+  background: rgba(23, 11, 17, .92); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .14), 0 12px 40px rgba(0, 0, 0, .4);
+  display: flex; flex-direction: column; gap: 4px; pointer-events: none; animation: pop .3s ease-out both;
+}
+.banner b { font: 800 40px/1.05 var(--display); }
+.banner span { font-size: 16px; font-weight: 500; }
+.banner span:empty { display: none; }
+.banner.bad { box-shadow: inset 0 0 0 2px #ff7a82, 0 12px 40px rgba(0, 0, 0, .4); }
+.banner.bad b { color: var(--bad); }
+.banner.bad.shake { animation: pop .3s ease-out both, shake .35s .3s 2 ease-in-out; }
+.banner.info b { font-size: 30px; }
+.stage.lost { box-shadow: inset 0 0 140px rgba(255, 80, 90, .35); }
+
+/* ---- Alaosa ---- */
+.hud-bottom {
+  position: absolute; z-index: 2; left: 50%; bottom: max(32px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+.pot {
+  --c: var(--gold);
+  display: flex; flex-direction: column; align-items: center; padding: 10px 28px 8px; min-width: 180px;
+  border-radius: 18px; background: var(--glass);
+}
+.pot-label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.pot-val { font: 800 48px/1.05 var(--display); color: var(--c); font-variant-numeric: tabular-nums; }
+.pot-val.bump { animation: bump .45s ease-out; }
+.pot.lost .pot-val { color: var(--mute); text-decoration: line-through; text-decoration-color: #ff7a82; text-decoration-thickness: 3px; }
+.actions { display: flex; gap: 12px; }
+.actions #bank { min-width: 200px; }
+.actions #throw { min-width: 240px; }
+.ai-status { display: flex; gap: 10px; align-items: center; }
+.ai-pill {
+  height: 60px; min-width: 300px; padding: 0 24px; border-radius: 16px; background: var(--glass);
+  display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600;
+}
+.ai-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--claude); animation: pulse 1.2s infinite; }
+
+/* ---- Valikot (dialog) ---- */
+.sheet {
+  width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 20px; border: 0; border-radius: 24px;
+  background: var(--panel); color: var(--ink); box-shadow: 0 24px 80px rgba(0, 0, 0, .5);
+  flex-direction: column; gap: 10px; overflow: auto;
+}
+.sheet[open] { display: flex; animation: sheetIn .25s ease-out; }
+.sheet::backdrop { background: rgba(10, 4, 7, .6); backdrop-filter: blur(3px); }
+@keyframes sheetIn { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.sheet-head h2 { font-size: 28px; }
+.row-btn {
+  min-height: 56px; padding: 0 16px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .05);
+  color: var(--ink); font: 600 16px var(--ui); display: flex; align-items: center; gap: 14px; text-align: left; text-decoration: none;
+}
+.row-btn:hover { background: rgba(255, 255, 255, .09); }
+.row-btn svg { width: 20px; height: 20px; flex: none; }
+.row-btn .chev { width: 18px; height: 18px; color: var(--mute); }
+.row-btn .grow { flex: 1; }
+.row-box { padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, .05); display: flex; flex-direction: column; gap: 10px; font-weight: 600; }
+.lead { margin: 0 0 4px; font-size: 15px; color: #e6cfd7; }
+.fine { margin: 4px 0 0; font-size: 13px; color: var(--mute); }
+.score-list { margin: 0; padding: 4px 16px; border-radius: 14px; background: rgba(255, 255, 255, .05); }
+.score-list div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; }
+.score-list div + div { border-top: 1px solid rgba(255, 255, 255, .07); }
+.score-list dt { font-weight: 600; }
+.score-list dd { margin: 0; font: 800 20px/1.2 var(--display); }
+.score-list dd.gold { color: var(--gold); }
+.score-list dd.bad { font: 600 14px var(--ui); color: var(--bad); text-align: right; }
+
+.over { align-items: stretch; text-align: center; gap: 16px; padding: 28px 24px 20px; }
+.over-kicker { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.over h2 { font-size: 64px; margin-top: -8px; }
+.over h2.long { font-size: 44px; margin-top: 0; }
+.over-score { display: flex; align-items: center; justify-content: space-around; }
+.over-score div { display: flex; flex-direction: column; align-items: center; }
+.over-score .who { font-size: 14px; font-weight: 700; }
+.over-score b { font: 800 52px/1.05 var(--display); }
+.over-score b.lose { color: var(--mute); }
+.over-score .dash { font-size: 20px; color: var(--mute); }
+.btn.wide { width: 100%; }
+.text-link { color: var(--mute); font-weight: 600; font-size: 15px; text-decoration: none; padding: 6px; }
+.text-link:hover { color: var(--ink); }
+.noscript { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; }
+
+/* ---- Kapea työpöytä / tabletti ---- */
+@media (max-width: 1100px) {
+  .brand span { display: none; }
+  .player { width: 210px; }
+}
+
+/* ---- Puhelin ---- */
+@media (max-width: 720px) {
+  .desk, .brand, .target, .pl-state { display: none !important; }
+  .hud-top { left: 16px; right: 16px; top: max(16px, env(safe-area-inset-top)); display: flex; gap: 8px; }
+  .board { flex: 1; gap: 8px; }
+  .player { flex: 1; width: auto; padding: 10px 12px; border-radius: 14px; gap: 6px 8px; }
+  .pl-name { font-size: 14px; color: var(--c); }
+  .pl-score { font-size: 28px; }
+  .pl-bar { height: 5px; }
+  .hud-btns { align-self: stretch; }
+  .hud-btns .icon-btn { width: 44px; height: 100%; }
+  .hud-bottom { left: 16px; right: 16px; transform: none; bottom: max(24px, env(safe-area-inset-bottom)); gap: 12px; }
+  .pot { flex-direction: row; align-items: baseline; gap: 10px; padding: 6px 18px; min-width: 0; border-radius: 14px; }
+  .pot-val { font-size: 34px; line-height: 1.1; }
+  .actions, .ai-status { width: 100%; gap: 10px; }
+  .actions #bank { flex: 1; min-width: 0; font-size: 17px; padding: 0 12px; }
+  .actions #throw { flex: 1.3; min-width: 0; font-size: 19px; }
+  .ai-pill { flex: 1; min-width: 0; }
+  .f-pts { font-size: 42px; }
+  .float.big .f-pts { font-size: 54px; }
+  .f-lbl { font-size: 12px; }
+  .banner { top: 64%; }
+  .sheet { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 28px 28px 0 0; padding: 20px 20px max(24px, env(safe-area-inset-bottom)); }
+  @keyframes sheetIn { from { transform: translateY(40px); } to { transform: none; } }
+}
+@media (max-height: 560px) and (min-width: 721px) {
+  .hud-top { top: 12px; }
+  .hud-bottom { bottom: 12px; gap: 8px; }
+  .pot { padding: 4px 20px; }
+  .pot-val { font-size: 34px; }
+  .btn { height: 52px; }
+}
