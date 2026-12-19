@@ -67,8 +67,12 @@ src/
   js/rules.js         scoring, Claude's strategy, probability models for statistics
   js/stats.js         statistics page: simulations (Claude vs bot, solo game, limit comparison) and pose table
   vendor/             three.module.js, cannon-es.js
+  og-image.png, favicon.ico, icon*.png, icon.svg, apple-touch-icon.png
+                      share image and icons, rendered by `npm run assets` from scripts/assets/
+  site.webmanifest, robots.txt, sitemap.xml
 scripts/build.mjs     build + zip (zip writer in scripts/zip.mjs, Node built-ins only)
 scripts/serve.mjs     static dev server
+scripts/make-assets.mjs  renders the share image and icons with headless Chrome (npm run assets)
 tools/measure.mjs     measure the pose distribution of the physics pigs in Node
 tools/search.mjs      random search over pig shape parameters
 amplify.yml           Amplify build settings for Git-based deploys

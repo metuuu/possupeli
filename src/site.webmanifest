@@ -1,0 +1,17 @@
+{
+  "name": "Possupeli – heitä possua Claudea vastaan",
+  "short_name": "Possupeli",
+  "description": "Heitä kahta muovipossua ja kerää 100 pistettä ennen Claudea.",
+  "lang": "fi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#170b11",
+  "theme_color": "#170b11",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

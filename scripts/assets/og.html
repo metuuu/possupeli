@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<title>og-image</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #170b11; }
+  canvas { position: absolute; inset: 0; width: 1200px; height: 630px; }
+  .shade { position: absolute; inset: 0; background:
+    linear-gradient(90deg, rgba(23,11,17,.97) 0%, rgba(23,11,17,.9) 38%, rgba(23,11,17,0) 52%),
+    radial-gradient(ellipse 80% 120% at 60% 50%, rgba(23,11,17,0) 55%, rgba(23,11,17,.55) 100%); }
+  /* Kaikki sisältö on keskimmäisen 630 × 630 -neliön sisällä (x 285–915), koska WhatsApp rajaa kuvan neliöksi keskeltä. */
+  .txt { position: absolute; left: 300px; top: 96px; bottom: 96px; width: 300px; display: flex; flex-direction: column; color: #fbeff3; font-family: "Baloo 2", system-ui, sans-serif; font-weight: 800; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 40px; line-height: 1; letter-spacing: -.5px; }
+  .brand svg { width: 48px; height: 48px; }
+  .brand em { font-style: normal; color: #f48fa8; }
+  h1 { margin: auto 0 0; font-size: 56px; line-height: 1; letter-spacing: -1px; font-weight: 800; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="shade"></div>
+<div class="txt">
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 15 10 4l8 6z" fill="#E0738F"/><path d="M32 15 30 4l-8 6z" fill="#E0738F"/><circle cx="20" cy="22" r="15" fill="#F48FA8"/><circle cx="13.5" cy="18.5" r="2" fill="#2A0F17"/><circle cx="26.5" cy="18.5" r="2" fill="#2A0F17"/><ellipse cx="20" cy="27" rx="7.5" ry="5.5" fill="#E0738F"/><ellipse cx="17.3" cy="27" rx="1.4" ry="2" fill="#8C3550"/><ellipse cx="22.7" cy="27" rx="1.4" ry="2" fill="#8C3550"/></svg><span>Possu<em>peli</em></span></div>
+  <h1>Heitä possua Claudea vastaan</h1>
+</div>
+<script type="module">
+import * as THREE from "/src/vendor/three.module.js";
+import { makePigMesh, colorPig } from "/src/js/pig-model.js";
+import { PIG, S } from "/src/js/physics.js";
+
+const W = 1200, H = 630;
+const R = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, preserveDrawingBuffer: true });
+R.setPixelRatio(2); R.setSize(W, H, false);
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.setClearColor(0x170b11);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xfff0f3, 0x3a1020, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+sun.position.set(4, 10, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 }); sun.shadow.bias = -0.0005;
+scene.add(sun);
+const back = new THREE.DirectionalLight(0xffc7d6, 0.45); back.position.set(-6, 4, -6); scene.add(back);
+const table = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.7, 0.4, 128), new THREE.MeshStandardMaterial({ color: 0x3f1322, roughness: 0.95 }));
+table.position.y = -0.2; table.receiveShadow = true; scene.add(table);
+const rim = new THREE.Mesh(new THREE.TorusGeometry(7.5, 0.18, 24, 200), new THREE.MeshStandardMaterial({ color: 0xe8b23a, roughness: 0.3, metalness: 0.45 }));
+rim.rotation.x = Math.PI / 2; rim.position.y = 0.04; scene.add(rim);
+const pig = (scheme) => { const p = makePigMesh(); colorPig(p, scheme); scene.add(p.g); return p.g; };
+const pink = pig("pink"), blue = pig("blue");
+const cam = new THREE.PerspectiveCamera(28, W / H, 0.1, 200);
+
+// Asetelma: vaaleanpunainen possu jaloillaan kohti kameraa, sininen selällään sen takana.
+const cfg = {
+  pink: [1.3, 2.7, -2.1], blue: [2.3, 0.1, 2.7],
+  cam: [-0.6, 3.6, 12.5], look: [0.5, 0.7, 0.6], fov: 27,
+};
+window.draw = (c = {}) => {
+  Object.assign(cfg, c);
+  pink.position.set(cfg.pink[0], (PIG.h + PIG.legP) * S, cfg.pink[1]); pink.rotation.set(0, cfg.pink[2], 0);
+  blue.position.set(cfg.blue[0], PIG.h * S * 1.02, cfg.blue[1]); blue.rotation.set(Math.PI, cfg.blue[2], 0);
+  cam.fov = cfg.fov; cam.position.set(...cfg.cam); cam.lookAt(...cfg.look); cam.updateProjectionMatrix();
+  R.render(scene, cam);
+};
+await document.fonts.ready;
+draw();
+document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>icon</title>
+<style>
+  html, body { margin: 0; overflow: hidden; background: transparent; }
+  body { position: relative; }
+  .app { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 38%, #5a2335 0%, #2a1019 70%); }
+  .ring { position: absolute; border: solid rgba(232,178,58,.9); box-sizing: border-box; }
+  img { display: block; }
+</style>
+</head>
+<body>
+<script>
+  // ?v=glyph|logo|app|mask&s=<px>
+  // glyph: yksinkertaistettu possu (16/32), logo: tarkempi possu (48),
+  // app: iOS / Android -kuvake, mask: Androidin maskattava kuvake (sisältö turva-alueella).
+  const q = new URLSearchParams(location.search), v = q.get("v"), s = +q.get("s");
+  const LOGO = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M8 15 10 4l8 6z" fill="#E0738F"/><path d="M32 15 30 4l-8 6z" fill="#E0738F"/><circle cx="20" cy="22" r="15" fill="#F48FA8"/><circle cx="13.5" cy="18.5" r="2" fill="#2A0F17"/><circle cx="26.5" cy="18.5" r="2" fill="#2A0F17"/><ellipse cx="20" cy="27" rx="7.5" ry="5.5" fill="#E0738F"/><ellipse cx="17.3" cy="27" rx="1.4" ry="2" fill="#8C3550"/><ellipse cx="22.7" cy="27" rx="1.4" ry="2" fill="#8C3550"/></svg>`);
+  const img = (src, w) => `<img src="${src}" width="${w}" height="${w}" alt="">`;
+  let h = "";
+  if (v === "glyph") h = img("/src/icon.svg", s);
+  else if (v === "logo") h = img(LOGO, s);
+  else if (v === "app") {
+    const b = Math.max(2, Math.round(s / 45)), r = Math.round(s * 0.2237);
+    h = `<div class="app">${img(LOGO, Math.round(s * 0.72))}<div class="ring" style="inset:0;border-width:${b}px;border-radius:${r}px"></div></div>`;
+  } else if (v === "mask") {
+    const i = Math.round(s * 0.122), b = Math.round(s / 45);
+    h = `<div class="app">${img(LOGO, Math.round(s * 0.58))}<div class="ring" style="inset:${i}px;border-width:${b}px;border-radius:50%"></div></div>`;
+  }
+  document.body.innerHTML = h;
+  document.body.style.cssText = `width:${s}px;height:${s}px`;
+</script>
+</body>
+</html>
