@@ -5,8 +5,7 @@
 <h1 align="center">Possupeli</h1>
 
 <p align="center">
-  Pass the Pigs with real physics, played against Claude in the browser.<br>
-  <a href="https://example.com"><b>example.com</b></a>
+  Pass the Pigs with real physics, played against Claude in the browser.
 </p>
 
 ---

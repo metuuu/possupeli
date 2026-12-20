@@ -21,21 +21,31 @@ Any static server works.
 The build appends a version stamp to every CSS, JS and module import URL, so
 browsers and the CDN never mix files from two deploys.
 
+## Configuration
+
+Site and deploy settings are not stored in the repository. Copy
+`.env.example` to `.env` and fill it in; `.env` is ignored by git.
+
+| Variable         | Used by          | Description                                       |
+|------------------|------------------|---------------------------------------------------|
+| `SITE_URL`       | build            | Public address, e.g. `https://example.com`        |
+| `AWS_PROFILE`    | deploy           | AWS CLI profile                                   |
+| `AMPLIFY_APP_ID` | deploy           | Amplify app ID                                    |
+| `AMPLIFY_BRANCH` | deploy           | Amplify branch, default `main`                    |
+
+The build writes `SITE_URL` into the canonical links, share tags,
+`robots.txt` and `sitemap.xml`. Without it the build still runs, but share
+previews need an absolute address. Variables set in the environment override
+`.env`.
+
 ## Deploying
 
 `npm run deploy` runs `scripts/deploy.sh`, which builds the site, uploads the
-zip to Amplify Hosting with the AWS CLI and waits for the job to finish.
-
-| Variable         | Default                         |
-|------------------|---------------------------------|
-| `AWS_PROFILE`    | `your-aws-profile`      |
-| `AMPLIFY_APP_ID` | `your-amplify-app-id`                |
-| `AMPLIFY_BRANCH` | `main`                          |
-
-Sign in before deploying:
+zip to Amplify Hosting with the AWS CLI and waits for the job to finish. Sign
+in first:
 
 ```sh
-aws sso login --profile your-aws-profile
+aws sso login --profile "$AWS_PROFILE"
 ```
 
 To deploy by hand, upload `build/possupeli-amplify.zip` in the Amplify console

@@ -14,6 +14,17 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(src, dist, { recursive: true });
 
+// Public address from SITE_URL (environment or .env, which is not committed): canonical links,
+// share tags, robots.txt and sitemap.xml. Without it the addresses stay relative.
+let site = process.env.SITE_URL;
+try {
+  if (!site) site = (readFileSync(join(root, ".env"), "utf8").match(/^SITE_URL=(.*)$/m) || [])[1];
+} catch { /* no .env */ }
+site = (site || "").trim().replace(/\/+$/, "");
+if (!site) console.warn("SITE_URL is not set: share tags and sitemap use relative addresses (see .env.example).");
+for (const f of listFiles(dist, (p) => /\.(html|txt|xml)$/.test(p)))
+  writeFileSync(f, readFileSync(f, "utf8").replaceAll("%SITE_URL%", site));
+
 // Cache busting: add ?v=<version+time> to the local CSS/JS references in every HTML page
 const stamp = `${pkg.version}-${Date.now().toString(36)}`;
 for (const page of listFiles(dist, (p) => p.endsWith(".html")))
