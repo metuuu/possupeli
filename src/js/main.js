@@ -146,15 +146,27 @@ function addFloat(pt, pts, label, color, big) {
   el.className = "float" + (big ? " big" : "");
   el.style.cssText = `left:${pt.x}px;top:${pt.y}px;--c:${color}`;
   el.innerHTML = `<span class="f-pts">+${pts}</span><span class="f-lbl">${label}</span>`;
+  el.dataset.pts = pts;
   floats.append(el);
   return el;
 }
+// Lentävien lukujen käyrä ja hetki, jolloin luku koskettaa kohdettaan (hieman ennen kuin se on perillä).
+const EASE = [0.45, 0, 0.25, 1], EASE_CSS = `cubic-bezier(${EASE})`;
+function easeTime(p) { // aikaosuus, jolla käyrä saavuttaa edistymän p
+  const B = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (B(m, EASE[1], EASE[3]) < p) lo = m; else hi = m; }
+  return B(lo, EASE[0], EASE[2]);
+}
+const TOUCH = easeTime(0.78); // keyframe 0.84 = perillä
+
 // Pisteluku irtoaa omasta kellujastaan ja liukuu kaarena pottiin muuttuen kullaksi; asennon nimi häipyy paikalleen.
-function sendToPot(els) {
+// onArrive(pts) kutsutaan, kun luku koskettaa pottia, jotta potti kasvaa samalla hetkellä.
+function sendToPot(els, onArrive) {
   const lbls = els.map((el) => el.querySelector(".f-lbl"));
   lbls.forEach((l) => l.classList.add("gone"));
-  if (reduceMq.matches) { els.forEach((el) => el.classList.add("out")); return Promise.resolve(); }
-  const pr = $("potVal").getBoundingClientRect(), to = { x: pr.left + pr.width / 2, y: pr.top + pr.height / 2 };
+  if (reduceMq.matches) { els.forEach((el) => { el.classList.add("out"); onArrive(+el.dataset.pts); }); return Promise.resolve(); }
+  const to = centerOf($("potVal"));
   const endScale = parseFloat(getComputedStyle($("potVal")).fontSize) / 48 * 0.8;
   const dur = 620 * (0.5 + speed());
   return Promise.all(els.map((el, i) => {
@@ -166,16 +178,20 @@ function sendToPot(els) {
     stage.append(num);
     const mid = { x: from.x + (to.x - from.x) * 0.25, y: from.y + (to.y - from.y) * 0.65 };
     const gold = "0 3px 0 rgba(0,0,0,.4), 0 0 22px rgba(242,184,75,.6)";
-    const k = endScale * 48 / size;
+    const k = endScale * 48 / size, delay = i * 90;
     const a = num.animate([
       { left: from.x + "px", top: from.y + "px", color: cs.color, textShadow: cs.textShadow, transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
-      { left: mid.x + "px", top: mid.y + "px", color: "#f2b84b", textShadow: gold, transform: `translate(-50%,-50%) scale(${(1 + k) / 2})`, opacity: 1, offset: 0.55 },
-      { left: to.x + "px", top: to.y + "px", color: "#f2b84b", textShadow: gold, transform: `translate(-50%,-50%) scale(${k})`, opacity: 1, offset: 0.92 },
-      { left: to.x + "px", top: to.y + "px", color: "#f2b84b", textShadow: gold, transform: `translate(-50%,-50%) scale(${k})`, opacity: 0 },
-    ], { duration: dur, delay: i * 90, easing: "cubic-bezier(.45,0,.25,1)", fill: "both" });
-    const done = () => { num.remove(); el.remove(); };
+      { left: mid.x + "px", top: mid.y + "px", color: "#f2b84b", textShadow: gold, transform: `translate(-50%,-50%) scale(${(1 + k) / 2})`, opacity: 1, offset: 0.5 },
+      { left: to.x + "px", top: to.y + "px", color: "#f2b84b", textShadow: gold, transform: `translate(-50%,-50%) scale(${k})`, opacity: 1, offset: 0.84 },
+      { left: to.x + "px", top: to.y + "px", color: "#f2b84b", textShadow: gold, transform: `translate(-50%,-50%) scale(${k * 0.7})`, opacity: 0 },
+    ], { duration: dur, delay, easing: EASE_CSS, fill: "both" });
+    let arrived = false;
+    const arrive = () => { if (!arrived) { arrived = true; onArrive(+el.dataset.pts); } };
+    // Ajastin samalla animaatioaikajanalla, jotta osuma ja potin kasvu tapahtuvat täsmälleen yhtä aikaa.
+    num.animate(null, { duration: delay + dur * TOUCH }).finished.then(arrive, () => {});
+    const done = () => { arrive(); num.remove(); el.remove(); };
     return a.finished.then(done, done);
-  })).then(() => { sound.cue("pot"); restartAnim($("pot"), "hit"); });
+  }));
 }
 function addChip(pt, text) {
   const el = document.createElement("span");
@@ -193,19 +209,31 @@ function banner(kind, title, sub) {
   if (kind === "bad") restartAnim(b, "shake");
   else restartAnim(b, "info");
 }
-// Lennättää "+N" pisteestä kohteeseen. Palauttaa lupauksen, joka täyttyy perillä.
-function fly(from, toEl, text) {
-  if (reduceMq.matches) return Promise.resolve();
-  const r = toEl.getBoundingClientRect(), to = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+// Pankkiin: vuoron pisteluku itse lähtee potista pelaajan pisteisiin, potin otsikko häipyy.
+// onArrive kutsutaan, kun luku saapuu, jotta pisteet kasvavat samalla hetkellä.
+function bankFly(me, k, onArrive) {
+  const pot = $("pot"), val = $("potVal"), sc = $("sc" + me);
+  if (reduceMq.matches) { onArrive(); return Promise.resolve(); }
+  const from = centerOf(val), to = centerOf(sc);
+  const fs = parseFloat(getComputedStyle(val).fontSize), ts = parseFloat(getComputedStyle(sc).fontSize);
   const el = document.createElement("div");
-  el.className = "fly"; el.textContent = text;
-  el.style.left = from.x + "px"; el.style.top = from.y + "px";
+  el.className = "fly"; el.textContent = k;
+  Object.assign(el.style, { left: from.x + "px", top: from.y + "px", fontSize: fs + "px" });
+  pot.classList.add("banking");
   stage.append(el);
+  const ink = getComputedStyle(sc).color, s = ts / fs, dur = 640 * (0.5 + speed());
+  const mid = { x: from.x + (to.x - from.x) * 0.3, y: from.y + (to.y - from.y) * 0.6 };
   const a = el.animate([
-    { left: from.x + "px", top: from.y + "px", opacity: 1, transform: "translate(-50%,-50%) scale(1)" },
-    { left: to.x + "px", top: to.y + "px", opacity: 0.6, transform: "translate(-50%,-50%) scale(.7)" },
-  ], { duration: 520 * (0.5 + speed()), easing: "cubic-bezier(.5,0,.3,1)" });
-  return a.finished.then(() => el.remove(), () => el.remove());
+    { left: from.x + "px", top: from.y + "px", color: "#f2b84b", transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+    { left: mid.x + "px", top: mid.y + "px", color: "#f2b84b", transform: `translate(-50%,-50%) scale(${(1 + s) / 2})`, opacity: 1, offset: 0.5 },
+    { left: to.x + "px", top: to.y + "px", color: ink, transform: `translate(-50%,-50%) scale(${s})`, opacity: 1, offset: 0.84 },
+    { left: to.x + "px", top: to.y + "px", color: ink, transform: `translate(-50%,-50%) scale(${s})`, opacity: 0 },
+  ], { duration: dur, easing: EASE_CSS, fill: "both" });
+  let arrived = false;
+  const arrive = () => { if (!arrived) { arrived = true; onArrive(); pot.classList.remove("banking"); } };
+  el.animate(null, { duration: dur * TOUCH }).finished.then(arrive, () => {});
+  const done = () => { arrive(); el.remove(); };
+  return a.finished.then(done, done);
 }
 
 // ---- Heiton tulkinta ja näyttäminen ----
@@ -251,10 +279,14 @@ async function resolve(r, instant) {
     else [r.a, r.b].forEach((x, i) => { if (!isSide(x)) els.push(addFloat(pigPoint(i), VAL[x], POSE[x], glow, false)); });
     sound.cue(r.a === r.b && !isSide(r.a) ? "double" : "points", q.pts);
     await wait(650);
-    await sendToPot(els);
+    let shown = G.k;
+    await sendToPot(els, (pts) => {
+      shown += pts; $("potVal").textContent = shown;
+      restartAnim($("potVal"), "bump"); restartAnim($("pot"), "hit"); sound.cue("pot");
+    });
   }
   G.k += q.pts;
-  renderPot(!instant); renderBoard();
+  renderPot(false); renderBoard();
   const desc = isSide(r.a) && isSide(r.b) ? "samalla kyljellä" : r.a === r.b ? `tupla ${POSE[r.a].toLowerCase()}` : [r.a, r.b].filter((x) => !isSide(x)).map((x) => POSE[x].toLowerCase()).join(" ja ");
   say(`${who.name}: ${desc}, ${q.pts} pistettä. Vuorolla ${G.k}.`);
   return "pts";
@@ -263,10 +295,15 @@ async function resolve(r, instant) {
 // Siirtää vuoron pisteet pelaajalle. Palauttaa true, jos peli päättyi.
 async function bank(instant) {
   const me = G.p, k = G.k;
+  let credited = false;
+  const credit = () => {
+    if (credited) return;
+    credited = true; G.s[me] += k; G.k = 0;
+    render(); if (k) restartAnim($("sc" + me), "bump");
+  };
   if (k) sound.cue("bank");
-  if (!instant && k) await fly(centerOf($("potVal")), $("sc" + me), "+" + k);
-  G.s[me] += k; G.k = 0;
-  render(); if (k) restartAnim($("sc" + me), "bump");
+  if (!instant && k) await bankFly(me, k, credit);
+  credit();
   say(`${P[me].kind === "human" ? "Pankkiin" : P[me].name + " pankkiin"} ${k} pistettä. Tilanne ${G.s[0]}–${G.s[1]}.`);
   if (G.s[me] >= WIN) { await gameOver(me); return true; }
   return false;
