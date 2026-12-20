@@ -9,14 +9,15 @@ const store = {
 export const prefs = { sfx: store.get("sfx", true), music: store.get("music", true), muted: store.get("muted", false) };
 
 let ctx = null, master, sfx, mus, duckG, noiseBuf;
+const SFX = 0.8, MUSIC = 0.27; // äänitehosteiden ja musiikin tasot
 const tracks = {}; // nimi -> { gain, timer, step, next }
 let turnTrack = "ilta";
 const listeners = new Set();
 export const onChange = (fn) => listeners.add(fn);
 const changed = () => listeners.forEach((fn) => fn(prefs));
 
-// Selain sallii äänen vasta käyttäjän eleen jälkeen.
-export function unlock() {
+// Rakentaa äänimoottorin. Selain sallii äänen vasta käyttäjän eleen jälkeen, joten tämä kutsutaan eleestä.
+function prepare() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
@@ -40,8 +41,20 @@ export function unlock() {
     });
     apply();
   }
+  return true;
+}
+export function unlock() {
+  if (!prepare()) return false;
   if (ctx.state === "suspended" && !document.hidden) ctx.resume();
   return true;
+}
+// Aloita peli: ääni käyntiin ja musiikki nousee pehmeästi.
+export function start() {
+  if (!prepare()) return;
+  const t = ctx.currentTime, g = mus.gain;
+  g.cancelScheduledValues(t); g.setValueAtTime(0, t);
+  if (prefs.music) g.setTargetAtTime(MUSIC, t + 0.05, 0.45);
+  ctx.resume();
 }
 const ready = () => ctx && ctx.state === "running";
 
@@ -49,8 +62,8 @@ function apply() {
   if (!ctx) return;
   const t = ctx.currentTime;
   master.gain.setTargetAtTime(prefs.muted ? 0 : 1, t, 0.03);
-  sfx.gain.setTargetAtTime(prefs.sfx ? 0.9 : 0, t, 0.03);
-  mus.gain.setTargetAtTime(prefs.music ? 0.27 : 0, t, 0.15);
+  sfx.gain.setTargetAtTime(prefs.sfx ? SFX : 0, t, 0.03);
+  mus.gain.setTargetAtTime(prefs.music ? MUSIC : 0, t, 0.15);
   if (prefs.music) startMusic(); else setTimeout(() => { if (!prefs.music) stopMusic(); }, 600);
 }
 export function set(key, value) {

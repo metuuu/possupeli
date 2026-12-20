@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/game.css">
 </head>
-<body class="game">
+<body class="game intro-on">
 
 <main class="stage" id="stage" aria-label="Pelipöytä">
   <header class="hud-top">
@@ -97,6 +97,23 @@
     </div>
   </footer>
 </main>
+
+<div class="intro" id="intro">
+  <div class="intro-c">
+    <svg class="intro-logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 15 10 4l8 6z" fill="#E0738F"/><path d="M32 15 30 4l-8 6z" fill="#E0738F"/><circle cx="20" cy="22" r="15" fill="#F48FA8"/><circle cx="13.5" cy="18.5" r="2" fill="#2A0F17"/><circle cx="26.5" cy="18.5" r="2" fill="#2A0F17"/><ellipse cx="20" cy="27" rx="7.5" ry="5.5" fill="#E0738F"/><ellipse cx="17.3" cy="27" rx="1.4" ry="2" fill="#8C3550"/><ellipse cx="22.7" cy="27" rx="1.4" ry="2" fill="#8C3550"/></svg>
+    <h1 class="intro-word">Possu<em>peli</em></h1>
+    <p class="intro-sub">Heitä possua Claudea vastaan</p>
+    <button class="intro-start" id="introStart" disabled aria-label="Ladataan">
+      <i class="intro-fill" id="introFill" role="progressbar" aria-label="Ladataan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i>
+      <span class="intro-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor"/></svg><span id="introTxt">Aloita peli</span></span>
+    </button>
+    <p class="intro-err" id="introErr" hidden>Lataus epäonnistui.</p>
+  </div>
+  <div class="intro-chips">
+    <button class="intro-chip" id="introSound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg><span id="introSoundTxt">Äänet päällä</span></button>
+    <button class="intro-chip" id="introRules"><span class="q" aria-hidden="true">?</span>Säännöt</button>
+  </div>
+</div>
 
 <dialog class="sheet" id="menu" aria-labelledby="menuTitle">
   <div class="sheet-head"><h2 id="menuTitle" tabindex="-1" autofocus>Valikko</h2><button class="icon-btn soft" data-close aria-label="Sulje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -170,6 +187,6 @@
 </dialog>
 
 <noscript><p class="noscript">Possupeli tarvitsee JavaScriptin.</p></noscript>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/boot.js"></script>
 </body>
 </html>

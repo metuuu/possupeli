@@ -350,8 +350,11 @@ function newGame() {
   starter = 1 - starter;
   sound.setTurn(P[G.p].kind === "claude");
   clearFx(); render(); view?.color(P[G.p].scheme); view?.render();
-  if (P[G.p].kind === "human") { render(); say("Sinä aloitat."); }
-  else aiTurn();
+  if (P[G.p].kind === "human") {
+    render(); say("Sinä aloitat.");
+    sound.cue("yourTurn"); banner("info", "Sinä aloitat");
+    setTimeout(() => { if ($("bannerTitle").textContent === "Sinä aloitat") $("banner").hidden = true; }, 1400);
+  } else aiTurn();
 }
 async function gameOver(winner) {
   G.over = true; G.busy = false;
@@ -402,8 +405,9 @@ const toggle = (key) => { sound.unlock(); if (sound.prefs.muted) sound.set("mute
 $("sfxSw").addEventListener("click", () => { toggle("sfx"); if (sound.prefs.sfx) sound.cue("pot"); });
 $("musicSw").addEventListener("click", () => toggle("music"));
 $("muteBtn").addEventListener("click", () => { sound.unlock(); sound.set("muted", !sound.prefs.muted); });
-// Selain sallii äänen vasta ensimmäisen kosketuksen tai näppäimen jälkeen.
-for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => sound.unlock(), { capture: true });
+// Ääni käynnistyy aloitusnäkymän painalluksesta; tämä palauttaa sen, jos selain on keskeyttänyt sen myöhemmin.
+const introOn = () => document.body.classList.contains("intro-on");
+for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => { if (!introOn()) sound.unlock(); }, { capture: true });
 
 // ---- Ohjaimet ----
 $("throw").addEventListener("click", humanThrow);
@@ -411,10 +415,12 @@ $("bank").addEventListener("click", humanBank);
 $("skip").addEventListener("click", () => { if (G && !G.over) { G.skip = true; clearFx(); } });
 stage.addEventListener("click", (e) => { if (e.target.tagName === "CANVAS") humanThrow(); });
 addEventListener("keydown", (e) => {
-  if (document.querySelector("dialog[open]") || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (introOn() || document.querySelector("dialog[open]") || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === " ") { e.preventDefault(); humanThrow(); }
   else if (e.key === "Enter") { e.preventDefault(); humanBank(); }
 });
 addEventListener("resize", () => { for (const el of [...floats.children]) el.remove(); });
 
-newGame();
+// Pöytä piirretään valmiiksi aloitusnäkymän taakse; peli alkaa, kun pelaaja painaa Aloita peli (boot.js).
+view?.color(P[starter].scheme); view?.render();
+export function begin() { newGame(); }
