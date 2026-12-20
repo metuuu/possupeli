@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Possupelin äänet</title>
+<meta name="claude:search" content="Kuunneltava äänimockup heitä possua -noppapeliin. Napauta tummaa pelipöytää kultaisine reunoineen kuullaksesi muovipossujen kopsahdukset pöytään, toisiinsa ja reunaan, kokeile pelin tapahtumaäänet ja kaksi koodilla tuotettua taustamusiikkia. Lopussa pelin ääni- ja musiikkikytkimet sellaisina kuin ne tulisivat valikkoon.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#170b11;--deep:#0e070b;--panel:#22121a;--line:rgba(255,255,255,.09);--ink:#fbeff3;--mute:#d9bcc7;--pink:#f48fa8;--blue:#7fb2e8;--gold:#f2b84b;--gold-ink:#2a0f17;--felt:#5a2335;--d:"Baloo 2",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:var(--d);font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:6px}
+h3{font-size:20px}
+p{margin:0}
+.lead{color:var(--mute);max-width:62ch;margin-top:10px}
+.brand{display:flex;align-items:center;gap:10px;font:800 24px var(--d);margin-bottom:22px}
+.brand svg{width:36px;height:36px}
+.brand em{font-style:normal;color:var(--pink)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;margin-top:28px}
+.table{width:100%;height:auto;display:block;cursor:pointer;touch-action:manipulation;border-radius:24px;background:radial-gradient(ellipse at 50% 45%,#3a1624 0%,#1a0b12 75%)}
+.side{display:flex;flex-direction:column;gap:18px}
+.throw{height:64px;border:0;border-radius:18px;background:var(--gold);color:var(--gold-ink);font:800 22px Inter,sans-serif;box-shadow:0 10px 28px rgba(242,184,75,.3)}
+.throw:active{transform:translateY(1px)}
+.hint{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;color:var(--mute);font-size:15px}
+.hint i{width:14px;height:14px;border-radius:50%}
+label.sl{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:15px}
+label.sl span{display:flex;justify-content:space-between;color:var(--mute);font-weight:500}
+input[type=range]{width:100%;height:44px;accent-color:var(--gold);margin:0}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:22px}
+.card{background:var(--panel);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card p{color:var(--mute);font-size:15px}
+.trio{display:flex;gap:8px;margin-top:auto}
+.trio button,.pl{flex:1;height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.08);font-weight:600;font-size:15px}
+.trio button:hover,.pl:hover{background:rgba(255,255,255,.14)}
+
+.events{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+.ev{display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;padding:12px 16px 12px 12px;border-radius:16px;background:var(--panel)}
+.ev button{width:48px;height:48px;border:0;border-radius:14px;background:var(--gold);color:var(--gold-ink);display:grid;place-items:center}
+.ev button svg{width:18px;height:18px}
+.ev b{display:block;font-size:16px}
+.ev span{color:var(--mute);font-size:14px}
+
+.music{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:22px}
+.trk{position:relative;border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:10px;min-height:220px;overflow:hidden}
+.trk.ilta{background:linear-gradient(160deg,#2b1a3a,#1a0f22)}
+.trk.polkka{background:linear-gradient(160deg,#5a2335,#2e0f1b)}
+.trk p{color:var(--mute);font-size:15px;max-width:40ch}
+.trk .row{display:flex;gap:10px;align-items:center;margin-top:auto}
+.trk .pl{flex:none;width:auto;padding:0 22px;height:48px;background:var(--ink);color:var(--gold-ink);font-weight:700}
+.trk.on .pl{background:var(--gold)}
+.eq{display:flex;gap:4px;align-items:flex-end;height:28px}
+.eq i{width:5px;height:6px;border-radius:2px;background:var(--gold);opacity:.35}
+.trk.on .eq i{opacity:1;animation:eq .9s ease-in-out infinite alternate}
+.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}.eq i:nth-child(4){animation-delay:-.15s}.eq i:nth-child(5){animation-delay:-.45s}
+@keyframes eq{from{height:5px}to{height:26px}}
+.vol{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 28px;margin-top:18px;max-width:640px}
+.chk{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:15px;margin-top:6px}
+.chk input{width:20px;height:20px;accent-color:var(--gold)}
+
+.ui{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:22px;align-items:start}
+.sheet{background:var(--panel);border-radius:26px;padding:20px;display:flex;flex-direction:column;gap:10px;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.sheet h3{font-size:24px;margin-bottom:4px}
+.rowb{display:flex;align-items:center;gap:14px;min-height:60px;padding:0 16px;border-radius:16px;background:rgba(255,255,255,.05);font-weight:600}
+.rowb svg{width:22px;height:22px;flex:none;color:var(--mute)}
+.rowb .grow{flex:1}
+.rowb small{display:block;color:var(--mute);font-weight:500;font-size:13px}
+.sw{position:relative;width:52px;height:32px;border-radius:16px;border:0;background:rgba(255,255,255,.18);flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw[aria-checked=true]{background:var(--gold)}
+.sw[aria-checked=true]::after{transform:translateX(20px)}
+.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(0,0,0,.3)}
+.seg button{flex:1;height:40px;border:0;border-radius:9px;background:transparent;color:var(--mute);font-weight:600}
+.seg button[aria-checked=true]{background:var(--gold);color:var(--gold-ink);font-weight:700}
+.dim{opacity:.4;pointer-events:none}
+.topbar{display:flex;flex-direction:column;gap:14px}
+.hb{display:inline-flex;align-self:flex-start;height:52px;border-radius:16px;background:rgba(23,11,17,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.hb button{width:52px;height:52px;border:0;border-radius:16px;background:transparent;display:grid;place-items:center}
+.hb button:hover{background:rgba(255,255,255,.08)}
+.hb .q{font:800 26px/1 var(--d);transform:translateY(2px)}
+.hb svg{width:22px;height:22px}
+.hb i{width:1px;margin:12px 0;background:rgba(255,255,255,.14)}
+.note{color:var(--mute);font-size:15px;max-width:52ch}
+.ripple{fill:none;stroke-width:3;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;animation:rip .6s ease-out forwards}
+@keyframes rip{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(7.5)}}
+@media (max-width:760px){.hero,.ui{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.ripple{display:none}.trk.on .eq i{animation:none;height:14px}}
+</style>
+</head>
+<body>
+
+<section class="band">
+<div class="wrap">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 15 10 4l8 6z" fill="#E0738F"/><path d="M32 15 30 4l-8 6z" fill="#E0738F"/><circle cx="20" cy="22" r="15" fill="#F48FA8"/><circle cx="13.5" cy="18.5" r="2" fill="#2A0F17"/><circle cx="26.5" cy="18.5" r="2" fill="#2A0F17"/><ellipse cx="20" cy="27" rx="7.5" ry="5.5" fill="#E0738F"/><ellipse cx="17.3" cy="27" rx="1.4" ry="2" fill="#8C3550"/><ellipse cx="22.7" cy="27" rx="1.4" ry="2" fill="#8C3550"/></svg>
+    <span>Possu<em>peli</em></span>
+  </div>
+  <h1>Possupelin äänet</h1>
+  <p class="lead">Kuunneltava mockup. Jokainen ääni syntyy koodissa Web Audio -rajapinnalla, joten tiedostoja tai lisenssejä ei tarvita. Pelissä fysiikkamoottori kertoo jokaisen osuman nopeuden, ja ääni voimistuu ja kirkastuu sen mukaan.</p>
+
+  <div class="hero">
+    <svg class="table" id="tbl" viewBox="0 0 600 440" role="img" aria-label="Pelipöytä: napauta pöytää, reunaa tai possuja">
+      <ellipse cx="300" cy="236" rx="262" ry="182" fill="#120609" opacity=".6"/>
+      <ellipse cx="300" cy="220" rx="262" ry="182" fill="none" stroke="#e8b23a" stroke-width="14"/>
+      <ellipse cx="300" cy="220" rx="262" ry="182" fill="none" stroke="#fff3c4" stroke-width="3" opacity=".5" transform="translate(0,-4)"/>
+      <ellipse cx="300" cy="220" rx="252" ry="173" fill="var(--felt)"/>
+      <ellipse cx="300" cy="190" rx="200" ry="120" fill="#6a2b40" opacity=".35"/>
+      <g id="pigA" transform="translate(222 222) rotate(-18) scale(1.3)">
+        <ellipse cx="4" cy="12" rx="44" ry="10" fill="#000" opacity=".25"/>
+        <ellipse cx="0" cy="0" rx="40" ry="26" fill="#f7a1b5"/>
+        <circle cx="36" cy="-4" r="19" fill="#f7a1b5"/>
+        <path d="M30-20 40-34 46-16z" fill="#e0738f"/>
+        <ellipse cx="53" cy="-2" rx="7" ry="9" fill="#e0738f"/>
+        <circle cx="38" cy="-10" r="2.4" fill="#24101a"/>
+        <ellipse cx="-8" cy="-4" rx="18" ry="11" fill="#fff" opacity=".22"/>
+      </g>
+      <g id="pigB" transform="translate(388 198) rotate(150) scale(1.3)">
+        <ellipse cx="4" cy="12" rx="44" ry="10" fill="#000" opacity=".25"/>
+        <ellipse cx="0" cy="0" rx="40" ry="26" fill="#86b2ec"/>
+        <circle cx="36" cy="-4" r="19" fill="#86b2ec"/>
+        <path d="M30-20 40-34 46-16z" fill="#4d82c6"/>
+        <ellipse cx="53" cy="-2" rx="7" ry="9" fill="#4d82c6"/>
+        <circle cx="38" cy="-10" r="2.4" fill="#24101a"/>
+        <circle cx="-6" cy="4" r="8" fill="#24101a"/>
+        <ellipse cx="-8" cy="-6" rx="18" ry="10" fill="#fff" opacity=".2"/>
+      </g>
+      <g id="fx"></g>
+    </svg>
+
+    <div class="side">
+      <button class="throw" id="throw">Heitä possut</button>
+      <label class="sl" for="force"><span style="color:var(--ink);font-weight:600">Iskun voima <b id="forceTxt" style="color:var(--gold)">Keski</b></span>
+        <input type="range" id="force" min="0.1" max="1" step="0.01" value="0.6">
+      </label>
+      <div class="hint">
+        <i style="background:var(--felt);box-shadow:inset 0 0 0 2px #7a3550"></i><span>Pöytä: pehmeä, kumea kopsahdus</span>
+        <i style="background:var(--pink)"></i><span>Possu: kirkas muovinen naksahdus</span>
+        <i style="background:var(--gold)"></i><span>Reuna: metallinen kilahdus</span>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" style="background:var(--deep)">
+<div class="wrap">
+  <h2>Törmäykset</h2>
+  <p class="lead">Sama ääni kolmella iskunopeudella. Kova osuma on kovempi ja kirkkaampi, hiljainen vaimea. Kumpikin possu soi hieman eri sävelessä, joten kaksi possua kuulostaa kahdelta esineeltä.</p>
+  <div class="cards">
+    <div class="card"><h3>Possu pöytään</h3><p>Muovinen kuori ja huovan alla kumahtava pöytä.</p>
+      <div class="trio"><button data-hit="table" data-v=".2">Hiljaa</button><button data-hit="table" data-v=".55">Keski</button><button data-hit="table" data-v="1">Kovaa</button></div></div>
+    <div class="card"><h3>Possu possuun</h3><p>Kaksi onttoa muovikappaletta, terävä naksahdus.</p>
+      <div class="trio"><button data-hit="pigs" data-v=".2">Hiljaa</button><button data-hit="pigs" data-v=".55">Keski</button><button data-hit="pigs" data-v="1">Kovaa</button></div></div>
+    <div class="card"><h3>Possu reunaan</h3><p>Kultainen metallireuna soi hetken.</p>
+      <div class="trio"><button data-hit="rim" data-v=".2">Hiljaa</button><button data-hit="rim" data-v=".55">Keski</button><button data-hit="rim" data-v="1">Kovaa</button></div></div>
+    <div class="card"><h3>Pyöriminen</h3><p>Possu kieriskelee ja pysähtyy: pieniä nopeasti hiipuvia osumia.</p>
+      <div class="trio"><button data-hit="roll" data-v=".3">Lyhyt</button><button data-hit="roll" data-v=".6">Keski</button><button data-hit="roll" data-v="1">Pitkä</button></div></div>
+  </div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>Pelin hetket</h2>
+  <p class="lead">Lyhyitä, hillittyjä merkkiääniä. Ne kertovat mitä tapahtui, vaikka katse olisi muualla.</p>
+  <div class="events" id="events"></div>
+</div>
+</section>
+
+<section class="band" style="background:var(--deep)">
+<div class="wrap">
+  <h2>Musiikki</h2>
+  <p class="lead">Kaksi vaihtoehtoa, molemmat koodilla soitettuja silmukoita. Musiikki hiljenee hetkeksi aina kun possut lentävät, jotta osumat kuuluvat.</p>
+  <div class="music">
+    <div class="trk ilta" id="trk-ilta">
+      <h3>Ilta-lounge</h3>
+      <p>Rauhallinen, jazzahtava sähköpiano, harjat ja pehmeä basso. Pysyy taustalla pitkänkin pelin ajan.</p>
+      <div class="row"><button class="pl" data-trk="ilta">Soita</button><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+    </div>
+    <div class="trk polkka" id="trk-polkka">
+      <h3>Possupolkka</h3>
+      <p>Hyväntuulinen marimba ja umpa-basso. Leikkisämpi, sopii pelin henkeen.</p>
+      <div class="row"><button class="pl" data-trk="polkka">Soita</button><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+    </div>
+  </div>
+  <div class="vol">
+    <label class="sl" for="musVol">Musiikin voimakkuus<input type="range" id="musVol" min="0" max="1" step="0.01" value="0.6"></label>
+    <label class="sl" for="sfxVol">Äänitehosteiden voimakkuus<input type="range" id="sfxVol" min="0" max="1" step="0.01" value="0.9"></label>
+  </div>
+  <label class="chk" for="duck"><input type="checkbox" id="duck" checked> Hiljennä musiikki heiton ajaksi</label>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>Kytkimet pelissä</h2>
+  <p class="lead">Valikkoon tulee kaksi riviä. Valinnat muistetaan seuraavalla kerralla. Selain sallii äänen vasta ensimmäisen kosketuksen jälkeen, joten musiikki alkaa ensimmäisestä heitosta.</p>
+  <div class="ui">
+    <div class="sheet">
+      <h3>Valikko</h3>
+      <div class="rowb">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
+        <span class="grow">Äänet<small>Osumat ja pelin merkkiäänet</small></span>
+        <button class="sw" id="swSfx" role="switch" aria-checked="true" aria-label="Äänet"></button>
+      </div>
+      <div class="rowb">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+        <span class="grow">Musiikki<small id="musSub">Pois</small></span>
+        <button class="sw" id="swMus" role="switch" aria-checked="false" aria-label="Musiikki"></button>
+      </div>
+      <div class="seg dim" id="musPick" role="radiogroup" aria-label="Kappale">
+        <button role="radio" aria-checked="true" data-pick="ilta">Ilta-lounge</button>
+        <button role="radio" aria-checked="false" data-pick="polkka">Possupolkka</button>
+      </div>
+    </div>
+    <div class="topbar">
+      <h3>Pikamykistys työpöydällä</h3>
+      <p class="note">Yläkulman painikeryhmään tulee kaiutin sääntöjen ja valikon väliin. Se mykistää kaiken kerralla. Puhelimella sama löytyy valikosta, eikä yläpalkki täyty.</p>
+      <div class="hb">
+        <button aria-label="Säännöt"><span class="q" aria-hidden="true">?</span></button><i></i>
+        <button id="muteAll" aria-label="Mykistä" aria-pressed="false"><svg id="spk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg></button><i></i>
+        <button aria-label="Valikko"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 5h16M3 11h16M3 17h10"/></svg></button>
+      </div>
+      <p class="note">Oletuksena äänet päällä ja musiikki pois. Musiikin voi kytkeä valikosta.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+let ctx, master, sfx, mus, duckG, noiseBuf;
+const prefs = { sfx: 0.9, mus: 0.6, sfxOn: true, muted: false };
+
+function ac() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
+    master = ctx.createGain(); master.connect(comp); comp.connect(ctx.destination);
+    sfx = ctx.createGain(); sfx.connect(master);
+    duckG = ctx.createGain(); duckG.connect(master);
+    mus = ctx.createGain(); mus.connect(duckG);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    applyVol();
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+function applyVol() {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  master.gain.setTargetAtTime(prefs.muted ? 0 : 1, t, 0.03);
+  sfx.gain.setTargetAtTime(prefs.sfxOn ? prefs.sfx : 0, t, 0.03);
+  mus.gain.setTargetAtTime(prefs.mus * 0.45, t, 0.05);
+}
+const now = () => ac().currentTime + 0.01;
+const rnd = (a) => 1 + (Math.random() - 0.5) * a;
+const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
+
+function env(g, t, a, peak, d) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+}
+function tone(f, t, d, peak, dest, type = "sine", a = 0.0015) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  env(g, t, a, peak, d); o.connect(g); g.connect(dest);
+  o.start(t); o.stop(t + a + d + 0.05);
+  return o;
+}
+function noise(t, d, peak, dest, type, f, q = 1) {
+  const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
+  env(g, t, 0.001, peak, d); s.connect(fl); fl.connect(g); g.connect(dest);
+  s.start(t, Math.random() * 0.4); s.stop(t + d + 0.05);
+  return fl;
+}
+function lp(f, dest = sfx) { const b = ctx.createBiquadFilter(); b.type = "lowpass"; b.frequency.value = f; b.connect(dest); return b; }
+
+// ---- Törmäykset: modaalisynteesi (vaimenevat ominaistaajuudet + iskun kohina) ----
+function hitTable(v, t = now(), pig = 0) {
+  const k = Math.min(1, v), amp = 0.06 + 0.8 * k ** 1.4;
+  const out = lp(1600 + 5200 * k), f0 = (pig ? 1480 : 1320) * rnd(0.06);
+  for (const [r, a, d] of [[1, 1, 0.05], [2.32, 0.55, 0.032], [4.25, 0.28, 0.02], [6.63, 0.14, 0.012]])
+    tone(f0 * r, t, d * (0.6 + 0.7 * k), amp * a * 0.32, out);
+  noise(t, 0.012 + 0.02 * k, amp * 0.55, out, "bandpass", 900 + 1600 * k, 1.1);
+  const body = tone(120 + 40 * k, t, 0.07 + 0.06 * k, amp * 0.7, sfx);
+  body.frequency.exponentialRampToValueAtTime(70, t + 0.12);
+}
+function hitPigs(v, t = now()) {
+  const k = Math.min(1, v), amp = 0.05 + 0.75 * k ** 1.3, out = lp(3200 + 7000 * k);
+  for (const f0 of [2150 * rnd(0.05), 2520 * rnd(0.05)])
+    for (const [r, a, d] of [[1, 1, 0.06], [1.58, 0.6, 0.045], [2.37, 0.35, 0.03], [3.4, 0.2, 0.018]])
+      tone(f0 * r, t, d * (0.6 + 0.6 * k), amp * a * 0.2, out);
+  noise(t, 0.006, amp * 0.6, out, "highpass", 2600);
+}
+function hitRim(v, t = now()) {
+  const k = Math.min(1, v), amp = 0.05 + 0.6 * k ** 1.3, f0 = 1240 * rnd(0.03), out = lp(4000 + 6000 * k);
+  for (const [r, a, d] of [[1, 1, 0.55], [2.76, 0.55, 0.36], [5.4, 0.3, 0.2], [8.93, 0.16, 0.12]])
+    tone(f0 * r, t, d * (0.5 + 0.6 * k), amp * a * 0.24, out);
+  noise(t, 0.005, amp * 0.5, out, "highpass", 4000);
+  hitTable(v * 0.4, t, 1);
+}
+function roll(v, t = now()) {
+  const n = Math.round(5 + 10 * v);
+  for (let i = 0; i < n; i++) {
+    const p = i / n;
+    hitTable((0.25 + 0.2 * v) * (1 - p) ** 1.5 * rnd(0.5), t + 0.035 * i * (1 + p * 1.6), i % 2);
+  }
+}
+
+// ---- Pelin merkkiäänet ----
+function marimba(m, t, peak, dest = sfx) {
+  const f = mtof(m), out = lp(5000, dest);
+  tone(f, t, 0.5, peak, out); tone(f * 4, t, 0.09, peak * 0.3, out); tone(f * 9.9, t, 0.03, peak * 0.12, out);
+  noise(t, 0.008, peak * 0.25, out, "bandpass", f * 2, 2);
+}
+function vib(m, t, peak, d = 1.4, dest = sfx) {
+  const f = mtof(m), o = tone(f, t, d, peak, dest), o2 = tone(f * 4, t, d * 0.25, peak * 0.15, dest);
+  return [o, o2];
+}
+function coin(f, t, peak) {
+  for (const [r, a, d] of [[1, 1, 0.28], [2.4, 0.45, 0.16], [5.2, 0.25, 0.08]]) tone(f * r, t, d, peak * a, sfx);
+}
+function whoosh(t, d, from, to, peak) {
+  const fl = noise(t, d, peak, sfx, "bandpass", from, 2.2);
+  fl.frequency.exponentialRampToValueAtTime(to, t + d);
+}
+function oink(t, peak) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), mix = ctx.createGain();
+  o.type = "sawtooth"; o.frequency.setValueAtTime(58, t); o.frequency.linearRampToValueAtTime(44, t + 0.26);
+  o.connect(mix);
+  const nb = ctx.createBufferSource(); nb.buffer = noiseBuf; const ng = ctx.createGain(); ng.gain.value = 0.35;
+  nb.connect(ng); ng.connect(mix);
+  for (const [f, q, a] of [[650, 5, 1], [1250, 6, 0.7], [2600, 8, 0.25]]) {
+    const b = ctx.createBiquadFilter(), bg = ctx.createGain();
+    b.type = "bandpass"; b.frequency.setValueAtTime(f, t); b.frequency.linearRampToValueAtTime(f * 0.85, t + 0.26); b.Q.value = q; bg.gain.value = a;
+    mix.connect(b); b.connect(bg); bg.connect(g);
+  }
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + 0.03);
+  g.gain.setValueAtTime(peak, t + 0.16); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+  g.connect(sfx);
+  o.start(t); o.stop(t + 0.35); nb.start(t, Math.random() * 0.3); nb.stop(t + 0.35);
+}
+const EVENTS = [
+  ["Pisteet nousevat", "Possun yllä näkyy +5", (t) => { marimba(79, t, 0.22); marimba(84, t + 0.07, 0.16); }],
+  ["Iso tupla", "Possut samassa asennossa, +20 tai enemmän", (t) => { [72, 76, 79, 84].forEach((m, i) => marimba(m, t + i * 0.06, 0.2)); coin(2093, t + 0.3, 0.05); }],
+  ["Pisteet pottiin", "Luku laskeutuu vuoron pisteisiin", (t) => { coin(1568, t, 0.17); coin(2349, t + 0.05, 0.12); }],
+  ["Pankkiin", "Vuoron pisteet siirtyvät tulokseen", (t) => { whoosh(t, 0.25, 600, 2400, 0.12); [1319, 1568, 1760, 2093, 2637].forEach((f, i) => coin(f, t + 0.08 + i * 0.055, 0.12)); }],
+  ["Eri kyljet", "Vuoron pisteet menevät", (t) => { marimba(67, t, 0.2); marimba(63, t + 0.16, 0.2); hitTable(0.35, t + 0.16); }],
+  ["Possut koskettaa", "Kaikki pisteet menevät", (t) => {
+    hitPigs(0.8, t); oink(t + 0.12, 0.5); oink(t + 0.42, 0.42);
+    const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+    o.type = "triangle"; o.frequency.setValueAtTime(440, t + 0.75); o.frequency.exponentialRampToValueAtTime(196, t + 1.45);
+    l.frequency.value = 6; lg.gain.value = 9; l.connect(lg); lg.connect(o.frequency);
+    env(g, t + 0.75, 0.02, 0.12, 0.75); o.connect(g); g.connect(sfx);
+    o.start(t + 0.75); o.stop(t + 1.6); l.start(t + 0.75); l.stop(t + 1.6);
+  }],
+  ["Uusintaheitto", "Possu jäi asentoon, jota ei lasketa", (t) => { whoosh(t, 0.35, 400, 2600, 0.18); marimba(74, t + 0.3, 0.12); }],
+  ["Sinun vuorosi", "Vuoro vaihtuu sinulle", (t) => { vib(72, t, 0.12, 0.9); vib(79, t + 0.12, 0.12, 1.1); }],
+  ["Clauden vuoro", "Vuoro vaihtuu Claudelle", (t) => { vib(79, t, 0.1, 0.9); vib(74, t + 0.12, 0.1, 1.1); }],
+  ["Voitto", "Peli päättyi, voitit", (t) => {
+    [60, 64, 67, 72, 76].forEach((m, i) => marimba(m, t + i * 0.09, 0.22));
+    [72, 76, 79].forEach((m) => vib(m, t + 0.5, 0.07, 2));
+    [2637, 3136, 3520].forEach((f, i) => coin(f, t + 0.55 + i * 0.07, 0.035));
+  }],
+  ["Tappio", "Claude ehti ensin", (t) => { [67, 64, 60].forEach((m, i) => marimba(m, t + i * 0.14, 0.18)); vib(55, t + 0.45, 0.08, 1.6); }],
+];
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
+$("events").innerHTML = EVENTS.map(([n, s], i) => `<div class="ev"><button data-ev="${i}" aria-label="Soita: ${n}">${PLAY}</button><div><b>${n}</b><span>${s}</span></div></div>`).join("");
+
+// ---- Pöydän napautus ja heitto ----
+const svg = $("tbl"), fx = $("fx");
+function ripple(x, y, color, delay = 0) {
+  setTimeout(() => {
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", x); c.setAttribute("cy", y); c.setAttribute("r", 6); c.setAttribute("class", "ripple"); c.setAttribute("stroke", color);
+    fx.append(c); setTimeout(() => c.remove(), 700);
+  }, Math.max(0, delay * 1000));
+}
+const PIGS = [[222, 222], [388, 198]];
+svg.addEventListener("pointerdown", (e) => {
+  ac();
+  const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  const v = +$("force").value, dx = (q.x - 300) / 262, dy = (q.y - 220) / 182, r = Math.hypot(dx, dy);
+  const onPig = PIGS.some(([x, y]) => Math.hypot(q.x - x, q.y - y) < 62);
+  if (r > 0.93 && r < 1.12) { hitRim(v); ripple(q.x, q.y, "#f2b84b"); }
+  else if (onPig) { hitPigs(v); ripple(q.x, q.y, "#f48fa8"); }
+  else if (r <= 0.93) { hitTable(v, now(), Math.random() < 0.5 ? 0 : 1); ripple(q.x, q.y, "#d98aa0"); }
+});
+function duck(t, len) {
+  if (!$("duck").checked || !music) return;
+  duckG.gain.cancelScheduledValues(t);
+  duckG.gain.setTargetAtTime(0.35, t, 0.08);
+  duckG.gain.setTargetAtTime(1, t + len, 0.4);
+}
+$("throw").addEventListener("click", () => {
+  const t = now(), v = +$("force").value;
+  duck(t, 1.8);
+  hitPigs(0.12, t); hitPigs(0.08, t + 0.07);
+  const land = t + 0.38;
+  const seq = [];
+  [[0, 0], [1, 0.05]].forEach(([pig, off]) => {
+    let tt = land + off, vv = v * rnd(0.2), gap = 0.26 + 0.12 * v;
+    for (let i = 0; i < 5 && vv > 0.06; i++) { seq.push(["t", tt, vv, pig]); tt += gap; gap *= 0.62; vv *= 0.5; }
+    seq.push(["r", tt, vv * 1.5, pig]);
+  });
+  seq.push(["p", land + 0.2 + 0.1 * v, v * 0.7]);
+  if (v > 0.65) seq.push(["m", land + 0.55, v * 0.5]);
+  for (const [kind, tt, vv, pig] of seq) {
+    const [x, y] = PIGS[pig || 0], d = tt - ctx.currentTime;
+    if (kind === "t") { hitTable(vv, tt, pig); ripple(x + (Math.random() - 0.5) * 60, y + 20 + (Math.random() - 0.5) * 40, "#d98aa0", d); }
+    if (kind === "r") roll(Math.min(1, vv), tt);
+    if (kind === "p") { hitPigs(vv, tt); ripple(305, 210, "#f48fa8", d); }
+    if (kind === "m") { hitRim(vv, tt); ripple(548, 250, "#f2b84b", d); }
+  }
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.hit) { ac(); const v = +b.dataset.v; ({ table: () => hitTable(v, now(), 0), pigs: () => hitPigs(v), rim: () => hitRim(v), roll: () => roll(v) })[b.dataset.hit](); }
+  if (b.dataset.ev) { ac(); EVENTS[+b.dataset.ev][2](now()); }
+});
+$("force").addEventListener("input", (e) => { const v = +e.target.value; $("forceTxt").textContent = v < 0.35 ? "Hiljaa" : v < 0.75 ? "Keski" : "Kovaa"; });
+
+// ---- Musiikki: ajastettu silmukka kahdeksasosina ----
+function rhodes(m, t, peak, d = 2.2) {
+  const f = mtof(m), c = ctx.createOscillator(), mo = ctx.createOscillator(), mg = ctx.createGain(), g = ctx.createGain();
+  c.frequency.value = f; mo.frequency.value = f;
+  mg.gain.setValueAtTime(f * 1.4, t); mg.gain.exponentialRampToValueAtTime(f * 0.15, t + 0.4);
+  mo.connect(mg); mg.connect(c.frequency);
+  env(g, t, 0.006, peak, d); c.connect(g); g.connect(mus);
+  c.start(t); mo.start(t); c.stop(t + d + 0.1); mo.stop(t + d + 0.1);
+}
+function bass(m, t, d, peak) { const out = lp(380, mus); tone(mtof(m), t, d, peak, out, "triangle", 0.01); tone(mtof(m), t, d * 0.8, peak * 0.6, out, "sine", 0.01); }
+function brush(t, peak, d) { noise(t, d, peak, mus, "highpass", 6000, 0.7); }
+function kick(t, peak) { const o = tone(90, t, 0.18, peak, mus); o.frequency.exponentialRampToValueAtTime(45, t + 0.15); }
+function pluck(m, t, peak) { const out = lp(2200, mus); tone(mtof(m), t, 0.18, peak, out, "triangle"); }
+function mmb(m, t, peak) { marimba(m, t, peak, mus); }
+function block(t, peak) { tone(1900, t, 0.03, peak, mus); tone(2900, t, 0.015, peak * 0.5, mus); }
+
+const ILTA_CH = [[53, 57, 60, 64], [53, 57, 59, 64], [52, 55, 59, 62], [55, 61, 65, 69]];
+const ILTA_B = [[38, 45], [43, 50], [36, 43], [45, 40]];
+const ILTA_MEL = { 2: 69, 3: 72, 6: 74, 10: 71, 12: 67, 18: 76, 19: 74, 22: 71, 26: 73, 28: 69 };
+const POL_H = ["F", "F", "C", "C", "C", "C", "F", "F"];
+const POL_CH = { F: [65, 69, 72], C: [64, 67, 70] }, POL_B = { F: [41, 36], C: [36, 43] };
+const POL_MEL = [72, null, 76, 77, 79, null, 77, null, 76, null, 74, 72, 70, null, null, null, 72, null, 74, 76, 77, null, 76, 74, 72, null, 69, null, 65, null, null, null];
+const TRACKS = {
+  ilta: { bpm: 84, len: 32, swing: 0.3, play(s, t) {
+    const bar = s >> 3, b = s & 7, ch = ILTA_CH[bar];
+    if (b === 0) ch.forEach((m) => rhodes(m, t + Math.random() * 0.012, 0.05));
+    if (b === 5) ch.slice(1).forEach((m) => rhodes(m + 12, t, 0.022, 0.6));
+    if (b === 0) bass(ILTA_B[bar][0], t, 0.9, 0.3);
+    if (b === 4) bass(ILTA_B[bar][1], t, 0.6, 0.24);
+    if (b === 7) bass(ILTA_B[bar][1] + (bar % 2 ? -1 : 2), t, 0.18, 0.16);
+    if (b === 0 || b === 4) kick(t, 0.18);
+    brush(t, b === 2 || b === 6 ? 0.06 : 0.022, b === 2 || b === 6 ? 0.14 : 0.04);
+    if (ILTA_MEL[s]) vib(ILTA_MEL[s], t, 0.05, 1.2, mus);
+  } },
+  polkka: { bpm: 112, len: 32, swing: 0, play(s, t) {
+    const bar = s >> 2, b = s & 3, h = POL_H[bar];
+    if (b === 0) bass(POL_B[h][bar & 1], t, 0.3, 0.34);
+    if (b === 2) POL_CH[h].forEach((m) => pluck(m, t, 0.05));
+    if (b & 1) block(t, 0.03);
+    if (POL_MEL[s]) mmb(POL_MEL[s], t, 0.11);
+  } },
+};
+let music = null;
+function startMusic(name) {
+  stopMusic(); ac();
+  const tr = TRACKS[name], eighth = 60 / tr.bpm / 2;
+  music = { name, step: 0, next: ctx.currentTime + 0.08 };
+  music.timer = setInterval(() => {
+    while (music && music.next < ctx.currentTime + 0.15) {
+      const s = music.step % tr.len, t = music.next + (s & 1 ? tr.swing * eighth : 0);
+      tr.play(s, t); music.step++; music.next += eighth;
+    }
+  }, 25);
+  document.querySelectorAll(".trk").forEach((el) => el.classList.toggle("on", el.id === "trk-" + name));
+  document.querySelectorAll("[data-trk]").forEach((b) => (b.textContent = b.dataset.trk === name ? "Pysäytä" : "Soita"));
+  syncMenu();
+}
+function stopMusic() {
+  if (music) clearInterval(music.timer);
+  music = null;
+  document.querySelectorAll(".trk").forEach((el) => el.classList.remove("on"));
+  document.querySelectorAll("[data-trk]").forEach((b) => (b.textContent = "Soita"));
+  syncMenu();
+}
+let pick = "ilta";
+document.querySelectorAll("[data-trk]").forEach((b) => b.addEventListener("click", () => {
+  if (music && music.name === b.dataset.trk) stopMusic(); else { pick = b.dataset.trk; startMusic(pick); }
+}));
+$("musVol").addEventListener("input", (e) => { prefs.mus = +e.target.value; applyVol(); });
+$("sfxVol").addEventListener("input", (e) => { prefs.sfx = +e.target.value; applyVol(); });
+
+// ---- Valikon kytkimet ja pikamykistys ----
+function syncMenu() {
+  $("swMus").setAttribute("aria-checked", String(!!music));
+  $("musPick").classList.toggle("dim", !music);
+  $("musSub").textContent = music ? (music.name === "ilta" ? "Ilta-lounge" : "Possupolkka") : "Pois";
+  document.querySelectorAll("[data-pick]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.pick === pick)));
+}
+$("swSfx").addEventListener("click", (e) => {
+  ac(); prefs.sfxOn = !prefs.sfxOn; e.currentTarget.setAttribute("aria-checked", String(prefs.sfxOn)); applyVol();
+  if (prefs.sfxOn) marimba(79, now(), 0.15);
+});
+$("swMus").addEventListener("click", () => (music ? stopMusic() : startMusic(pick)));
+document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => { pick = b.dataset.pick; if (music) startMusic(pick); else syncMenu(); }));
+const SPK_ON = '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>';
+const SPK_OFF = '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9l5 6M21 9l-5 6"/>';
+$("muteAll").addEventListener("click", (e) => {
+  ac(); prefs.muted = !prefs.muted; applyVol();
+  e.currentTarget.setAttribute("aria-pressed", String(prefs.muted));
+  e.currentTarget.setAttribute("aria-label", prefs.muted ? "Palauta äänet" : "Mykistä");
+  $("spk").innerHTML = prefs.muted ? SPK_OFF : SPK_ON;
+});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
