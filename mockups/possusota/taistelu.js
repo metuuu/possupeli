@@ -6,6 +6,7 @@ import { PIG, S, TABLE_R } from "../../src/js/physics.js";
 import { equip, inner, spinAll, GATLING, GEAR, MAT, SPRING_H, ghostOf } from "./gear.js";
 import { createThrowSim } from "./throw.js";
 import { fx } from "./aseaanet.js";
+import { chunkShape, chunkMats, dressChunk, gashShape, smearShape, shredShape, meatMat } from "./gore.js";
 import { enter, save, newRun, go, reveal, drawHearts, startSound, sound, pigHp, HELMET_HP, FIGHT_TURNS, NAMES } from "./run.js";
 
 const params = new URLSearchParams(location.search), AUTO = params.has("auto");
@@ -175,21 +176,20 @@ function createTurn(T) {
   // ---- Veri ----
   const UP = new THREE.Vector3(0, 1, 0), HURT = new THREE.Color(0xc0101c);
   const bloodM = new THREE.MeshStandardMaterial({ color: 0x8a0711, roughness: 0.18, metalness: 0.15 });
-  const woundM = new THREE.MeshStandardMaterial({ color: 0x3d0205, roughness: 0.35 });
   const decalM = onTable(new THREE.MeshStandardMaterial({ color: 0x5e030a, roughness: 0.15, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }));
-  const chunkM = new THREE.MeshStandardMaterial({ color: 0xb03a4e, roughness: 0.55 });
   const drops = Array.from({ length: 420 }, () => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 5), bloodM); m.visible = false; scene.add(m);
     return { m, vel: new THREE.Vector3(), on: false };
   });
   const chunks = Array.from({ length: 40 }, () => {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.075, 0), chunkM); m.castShadow = true; m.visible = false; scene.add(m);
-    return { m, vel: new THREE.Vector3(), spin: new THREE.Vector3(), on: false };
+    const m = new THREE.Mesh(chunkShape()[0], chunkMats()); m.castShadow = true; m.visible = false; scene.add(m);
+    return { m, vel: new THREE.Vector3(), spin: new THREE.Vector3(), on: false, size: 1, life: 1, landed: false };
   });
   const decals = Array.from({ length: 320 }, (_, i) => {
     const m = new THREE.Mesh(blobs[i % blobs.length], decalM); m.visible = false; m.receiveShadow = true; m.renderOrder = 1; scene.add(m); return m;
   });
   let dropI = 0, chunkI = 0, decalI = 0;
+  const dv = new THREE.Vector3(), CHUNK_FADE = 0.45;   // s: pala häipyy näin nopeasti pöytään osuttuaan
   function drop(p, vel, r) {
     const d = drops[dropI++ % drops.length];
     d.m.position.copy(p); d.m.scale.setScalar(r); d.vel.copy(vel); d.on = true; d.m.visible = true;
@@ -201,7 +201,8 @@ function createTurn(T) {
     m.position.set(x, 0.006, z); m.rotation.set(0, -Math.atan2(vz, vx), 0);
     m.scale.set(size * stretch, 1, size); m.visible = true;
   }
-  function spray(p, n, dir, count, nChunks = 4) {
+  // t = possu, josta palat irtoavat: niissä on sen nahkaa
+  function spray(p, n, dir, count, nChunks, t) {
     for (let i = 0; i < count; i++) {
       const vel = n.clone().multiplyScalar(rnd(1, 3.8))
         .add(new THREE.Vector3(rnd(-1.6, 1.6), rnd(1, 3.5), rnd(-1.6, 1.6)))
@@ -210,8 +211,10 @@ function createTurn(T) {
     }
     for (let i = 0; i < nChunks; i++) {
       const c = chunks[chunkI++ % chunks.length];
+      const [geo, size] = chunkShape();
+      c.m.geometry = geo; dressChunk(c.m.material, t.side); c.size = size; c.m.scale.setScalar(size); c.m.rotation.set(rnd(0, 6.28), rnd(0, 6.28), rnd(0, 6.28));
       c.m.position.copy(p); c.vel.copy(n).multiplyScalar(rnd(2, 4)).add(new THREE.Vector3(rnd(-2, 2), rnd(3, 6), rnd(-2, 2)));
-      c.spin.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)); c.on = true; c.m.visible = true; c.rest = false;
+      c.spin.set(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)); c.on = true; c.m.visible = true; c.life = 1; c.landed = false;
     }
   }
 
@@ -287,16 +290,16 @@ function createTurn(T) {
     const lp = inn.worldToLocal(point.clone());
     const rot = new THREE.Quaternion().setFromUnitVectors(UP, ln);
     const tan = new THREE.Vector3(1, 0, 0).applyQuaternion(rot), bit = new THREE.Vector3(0, 0, 1).applyQuaternion(rot);
-    const add = (mat, r, flat, du, dv) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), mat);
-      m.scale.set(r, r * flat, r); m.quaternion.copy(rot);
+    const add = (geo, mat, r, flat, du, dv) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.scale.set(r * rnd(0.85, 1.2), r * flat, r); m.quaternion.copy(rot).multiply(tq.setFromAxisAngle(UP, rnd(0, 6.28)));
       m.position.copy(lp).addScaledVector(tan, du).addScaledVector(bit, dv);
       inn.add(m); t.wounds.push(m);
     };
-    add(woundM, 0.3 * k, 0.3, 0, 0);
-    add(bloodM, 0.17 * k, 0.5, 0, 0);
-    for (let i = 0; i < 12 * k; i++) add(bloodM, rnd(0.06, 0.16) * k, 0.25, rnd(-0.6, 0.6) * k, rnd(-0.6, 0.6) * k);
-    if (k >= 1) for (let i = 0; i < 3; i++) add(chunkM, rnd(0.05, 0.08), 0.8, rnd(-0.2, 0.2), rnd(-0.2, 0.2));
+    // revennyt haava, sen ympärillä roiskeita ja isoissa haavoissa roikkuvia repaleita
+    add(gashShape(), meatMat, 0.32 * k, 0.8, 0, 0);
+    for (let i = 0; i < 9 * k; i++) add(smearShape(), bloodM, rnd(0.05, 0.15) * k, 0.4, rnd(-0.6, 0.6) * k, rnd(-0.6, 0.6) * k);
+    if (k >= 0.8) for (let i = 0; i < 3; i++) { const a = rnd(0, 6.28); add(shredShape(), meatMat, rnd(0.1, 0.17) * k, 0.9, Math.cos(a) * 0.24 * k, Math.sin(a) * 0.24 * k); }
   }
   function boom(point, k = 1, name = "boom") {
     if (name) snd(name, point, k);
@@ -319,7 +322,7 @@ function createTurn(T) {
     popSmoke(t);
     if (dmg <= 0) { sparkAt(point, normal, 10); t.vel.addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), o.knock * 0.3 * heavyK(t)); t.tiltV += 1.5; return; }
     if (h && o.wound) wound(t, point, normal, o.wound);
-    spray(point, normal, dir, o.blood, o.chunks);
+    spray(point, normal, dir, o.blood, o.chunks, t);
     snd("flesh", point, Math.min(1, dmg / 6));
     if (o.blast) boom(point);
 
@@ -350,7 +353,7 @@ function createTurn(T) {
     if (was > 0 && t.hp === 0) {
       hz = hz || new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize();
       t.rest = 2.6; t.axis.crossVectors(UP, hz).normalize(); t.tiltV += 6; t.vel.addScaledVector(hz, 2); t.vy = 5;
-      spray(point || center(t), UP, hz, 110, 10); t.poolMax = 1.9; t.flash = 1; shake = 0.4;
+      spray(point || center(t), UP, hz, 110, 10, t); t.poolMax = 1.9; t.flash = 1; shake = 0.4;
       armDeadman(t);
     }
   }
@@ -442,7 +445,7 @@ function createTurn(T) {
       if (out.lengthSq() < 1e-4) out.set(rnd(-1, 1), 0, rnd(-1, 1));
       out.normalize();
       if (t.hp > 0) impact(t, p.clone().setY(0.02), c, { kind: "blast", dmg: Math.max(2, Math.round(GEAR.mines.dmg * (0.5 + 0.5 * k))), knock: 0, blood: 40 + 50 * k, chunks: Math.round(3 + 5 * k), wound: 0.6 + 0.6 * k, blast: false, shake: 0.5 });
-      else spray(c, UP, out, 50, 5);
+      else spray(c, UP, out, 50, 5, t);
       // isku alhaalta: possu lentää ilmaan ja kieppuu
       t.vy = Math.max(t.vy, (4 + 6 * k) * heavyK(t)); t.vel.addScaledVector(out, (1.5 + 2.5 * k) * heavyK(t));
       t.axis.crossVectors(UP, out).normalize(); t.tiltV += 5 + 6 * k; t.yawV += rnd(-6, 6); t.flash = 1;
@@ -1174,7 +1177,7 @@ function createTurn(T) {
       for (const p of pts.slice(0, 4)) {
         ray.set(o, p.clone().sub(o).normalize()); ray.far = dist + 1;
         const h = ray.intersectObject(t.p.g, true)[0];
-        if (h) { const nrm = h.face.normal.clone().transformDirection(h.object.matrixWorld); wound(t, h.point, nrm, 0.38); spray(h.point, nrm, fwd, 8, 0); }
+        if (h) { const nrm = h.face.normal.clone().transformDirection(h.object.matrixWorld); wound(t, h.point, nrm, 0.38); spray(h.point, nrm, fwd, 8, 0, t); }
       }
       t.vel.addScaledVector(hz, n * 0.85 * fall * heavyK(t)); t.vy = Math.max(t.vy, 3.2 * heavyK(t)); t.tiltV += 5; t.yawV += rnd(-4, 4);
     }
@@ -1377,7 +1380,7 @@ function createTurn(T) {
       const local = inner(t.p).worldToLocal(h.point.clone()), head = local.x > 0.75;
       const dmg = Math.round(GEAR.rifle.dmg * pen * (head ? 2 : 1));
       impact(t, o, exit, { by: rifU, kind: "bullet", dmg, knock: 1.4, blood: head ? 70 : 35, chunks: head ? 6 : 2, wound: head ? 1 : 0.7, blast: false, shake: 0.3 });
-      wound(t, exit, d, head ? 1.1 : 0.7); spray(exit, d, d, head ? 80 : 45, head ? 6 : 3);
+      wound(t, exit, d, head ? 1.1 : 0.7); spray(exit, d, d, head ? 80 : 45, head ? 6 : 3, t);
       pen *= 0.5; end = exit;
       if (pen < 0.4) break;
     }
@@ -1817,7 +1820,7 @@ function createTurn(T) {
       const sc = scorch4[scorchI++ % scorch4.length];
       sc.position.set(p.x, 0.007, p.z); sc.scale.set(1.2, 1, 1.2); sc.visible = true;
       // kantaja itse hajoaa
-      spray(center(t), UP, UP, 180, 16); t.vy = 7; t.tiltV += 10; t.yawV += rnd(-8, 8); t.poolMax = 2.3;
+      spray(center(t), UP, UP, 180, 16, t); t.vy = 7; t.tiltV += 10; t.yawV += rnd(-8, 8); t.poolMax = 2.3;
       for (const o of units) {
         if (o === t || o.flying || o.falling) continue;
         const d = Math.hypot(o.p.g.position.x - p.x, o.p.g.position.z - p.z);
@@ -2132,6 +2135,8 @@ function createTurn(T) {
     for (const d of drops) {
       if (!d.on) continue;
       d.vel.y -= 24 * dt; d.m.position.addScaledVector(d.vel, dt);
+      // pisara venyy lentosuuntaansa
+      const sp = d.vel.length(); d.m.scale.y = d.m.scale.x * (1 + Math.min(2.5, sp * 0.3)); if (sp > 0.1) d.m.quaternion.setFromUnitVectors(UP, dv.copy(d.vel).divideScalar(sp));
       if (d.m.position.y < -6) { d.on = false; d.m.visible = false; }
       else if (d.m.position.y <= 0.02 && d.m.position.y > -0.5 && onFelt(d.m.position)) {
         d.on = false; d.m.visible = false;
@@ -2139,14 +2144,22 @@ function createTurn(T) {
       }
     }
     for (const c of chunks) {
-      if (!c.on || c.rest) continue;
+      if (!c.on) continue;
+      // pöytään osunut pala kutistuu ja häipyy, vain veri jää
+      if (c.landed) {
+        c.life -= dt / CHUNK_FADE;
+        if (c.life <= 0) { c.on = false; c.m.visible = false; continue; }
+        const k = Math.min(1, c.life * 1.25);
+        c.m.scale.setScalar(c.size * k); for (const m of c.m.material) m.opacity = k;
+      }
+      const lieY = c.m.geometry.userData.rest * c.m.scale.x;
       c.vel.y -= 26 * dt; c.m.position.addScaledVector(c.vel, dt);
       c.m.rotation.x += c.spin.x * dt; c.m.rotation.y += c.spin.y * dt; c.m.rotation.z += c.spin.z * dt;
       if (c.m.position.y < -9) { c.on = false; c.m.visible = false; }
-      else if (c.m.position.y <= 0.06 && onFelt(c.m.position)) {
-        c.m.position.y = 0.06;
-        if (c.vel.y < -3) { splat(c.m.position.x, c.m.position.z, rnd(0.12, 0.2), c.vel.x, c.vel.z); c.vel.y *= -0.3; c.vel.x *= 0.5; c.vel.z *= 0.5; c.spin.multiplyScalar(0.4); }
-        else c.rest = true;
+      else if (c.m.position.y <= lieY && onFelt(c.m.position)) {
+        c.m.position.y = lieY; c.landed = true;
+        if (c.vel.y < -3) { splat(c.m.position.x, c.m.position.z, c.m.scale.x * rnd(1.2, 1.8), c.vel.x, c.vel.z); c.vel.y *= -0.3; c.vel.x *= 0.5; c.vel.z *= 0.5; c.spin.multiplyScalar(0.4); }
+        else { c.vel.set(0, 0, 0); c.spin.set(0, 0, 0); }
       }
     }
     for (const q of puffs) {
@@ -2196,12 +2209,19 @@ function createTurn(T) {
     over.remove();
     const props = [...T.props];
     const keep = (list) => list.forEach((m) => { if (m.visible && m.parent === scene && m.position.y < 0.4 && m.position.y > -0.1) props.push(m); });
-    keep(decals); keep(scorch4); keep(units.map((u) => u.pool)); keep(flyers.map((f) => f.g)); keep([...chunks, ...cans].map((o) => o.m));
+    keep(decals); keep(scorch4); keep(units.map((u) => u.pool)); keep(flyers.map((f) => f.g)); keep(cans.map((o) => o.m));
     arsenals.forEach((a) => keep(a.remains()));
     // vanhimmat haavat ja läiskät väistyvät, ettei pitkä ottelu hidastu
     units.forEach((u) => { u.p.g.position.y -= Math.max(0, u.hop); if (u.falling) { u.gone = true; u.p.g.visible = false; } u.wounds.splice(0, Math.max(0, u.wounds.length - 90)).forEach((w) => w.parent.remove(w)); });
     T.props = props.slice(-500); // enintään kolme miinaa per puoli, vanhimmat pois
     T.mines = ["me", "ai"].flatMap((side) => mines4.filter((m) => m.state === "ground" && m.side === side).sort((a, b) => a.age - b.age).slice(0, 3));
+  }
+  // Piirtää piilossa olevat palat, roiskeet ja räjähdykset kerran latauksen aikana, ettei peli nykäise ensimmäisessä osumassa
+  function warm() {
+    const seen = [];
+    scene.traverse((o) => { if (o.isMesh) { seen.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } });
+    R.render(scene, cam);
+    for (const [o, visible, culled] of seen) { o.visible = visible; o.frustumCulled = culled; }
   }
   // Vapauttaa näytönohjaimen muistin kaikesta, mikä ei siirry seuraavaan vuoroon
   function dispose() {
@@ -2210,7 +2230,7 @@ function createTurn(T) {
     scene.traverse((o) => { if (o.geometry && !live.has(o.geometry)) o.geometry.dispose(); if (o.shadow?.map) o.shadow.map.dispose(); });
   }
 
-  return { step, finish, dispose, draw: () => R.render(scene, cam), get done() { return done; } };
+  return { step, finish, dispose, warm, draw: () => R.render(scene, cam), get done() { return done; } };
 }
 
 // ---- HUD ----
@@ -2249,7 +2269,7 @@ function begin() {
     units: RUN ? [...lineUp("me"), ...lineUp("ai")] : [makeUnit("me", null, [SCEN.me1, ...spot], 16, 16, "mBar", "mHp"), makeUnit("me", null, [SCEN.me2, ...spot], 16, 16, "mBar2", "mHp2"),
       makeUnit("ai", "blue", [SCEN.ai1, ...spot], 16, 16, "cBar", "cHp"), makeUnit("ai", "blue", [SCEN.ai2, ...spot], 16, 16, "cBar2", "cHp2")],
   };
-  turn = createTurn(T); drawTurns();
+  turn = createTurn(T); turn.warm(); drawTurns();
 }
 // Johtava puoli heittää ensin: enemmän sydämiä, sitten enemmän kuntoa, sitten kalliimmat varusteet. Viimeinen heitto on etu.
 function leader() {
