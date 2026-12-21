@@ -24,10 +24,7 @@ body { height: 100dvh; overflow: hidden; background: radial-gradient(ellipse at 
 .hearts svg { width: 16px; height: 16px; }
 .unit { display: grid; grid-template-columns: 22px 1fr 44px; align-items: center; gap: 8px; }
 .run .unit { grid-template-columns: 58px 1fr 28px; }
-button.unit { appearance: none; border: 0; margin: -3px -8px; padding: 3px 8px; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; pointer-events: auto; cursor: pointer; }
-button.unit:disabled { cursor: default; }
-button.unit:not(:disabled):hover { background: rgba(255,255,255,.06); }
-button.unit[aria-pressed="true"] { background: rgba(244,143,168,.2); }
+.unit.now { border-radius: 8px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 24%, transparent); background: color-mix(in srgb, var(--c) 24%, transparent); }
 .unit > span:first-child { font: 800 16px/1.1 var(--display); color: var(--c); }
 .unit .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; }
 .unit .bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); transition: width .25s; }
@@ -51,15 +48,10 @@ button.unit[aria-pressed="true"] { background: rgba(244,143,168,.2); }
 .dmg.go { animation: dmg .35s cubic-bezier(.2,.9,.3,1.4); }
 @keyframes dmg { 0% { scale: 1.45; } 100% { scale: 1; } }
 
-.bottom { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+.bottom { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; pointer-events: none; }
 .next { height: 60px; padding: 0 20px; border-radius: 16px; background: var(--glass); display: flex; align-items: center; gap: 12px; font-weight: 600; }
 [hidden] { display: none !important; }
 .next[data-side="me"] .dot { background: var(--pink); }
-.grips { display: flex; gap: 4px; padding: 6px; border-radius: 16px; background: var(--glass); }
-.grips button { height: 48px; padding: 0 20px; border: 0; border-radius: 11px; background: none; color: var(--mute); font: inherit; font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
-.grips button:hover { color: #fff; }
-.grips button[aria-pressed="true"] { background: var(--pink); color: #2a0e18; }
-.unit:focus-visible, .grips button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .next .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); animation: pulse 1.2s infinite; }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 .corner { position: absolute; right: 32px; bottom: 38px; }
@@ -74,13 +66,10 @@ button.unit[aria-pressed="true"] { background: rgba(244,143,168,.2); }
   .team { width: auto; padding: 10px 12px; }
   .team.ai { justify-self: stretch; }
   .unit { grid-template-columns: 16px 1fr 24px; }
-  button.unit { min-height: 32px; margin: -2px -8px; }
   .team.ai .unit { min-height: 28px; }
   .volley { grid-row: 2; grid-column: 2; justify-self: end; height: 48px; justify-content: center; }
   .volley .dots { gap: 10px; }
   .bottom { left: 12px; right: 12px; bottom: 16px; transform: none; justify-content: center; }
-  .grips { flex: 1; max-width: 420px; }
-  .grips button { flex: 1; padding: 0 6px; }
   .corner { left: 12px; right: auto; bottom: auto; top: 134px; }
   .run .unit { grid-template-columns: 50px 1fr 20px; }
   .unit > span:first-child { font-size: 14px; }
@@ -95,8 +84,8 @@ button.unit[aria-pressed="true"] { background: rgba(244,143,168,.2); }
   <header class="top">
     <div class="team me">
       <div class="who"><b>Sinä</b><span class="hearts"></span></div>
-      <button type="button" class="unit" aria-pressed="false" disabled><span>I</span><span class="bar"><i id="mBar"></i></span><span class="n" id="mHp">12</span></button>
-      <button type="button" class="unit" aria-pressed="false" disabled><span>II</span><span class="bar"><i id="mBar2"></i></span><span class="n" id="mHp2">9</span></button>
+      <div class="unit"><span>I</span><span class="bar"><i id="mBar"></i></span><span class="n" id="mHp">12</span></div>
+      <div class="unit"><span>II</span><span class="bar"><i id="mBar2"></i></span><span class="n" id="mHp2">9</span></div>
     </div>
     <nav class="volley" aria-label="Asetelmat"><span class="caps" id="volLbl">Asetelma 2 / 5</span><span class="dots" id="dots"></span></nav>
     <div class="team ai">
@@ -107,9 +96,6 @@ button.unit[aria-pressed="true"] { background: rgba(244,143,168,.2); }
   </header>
   <div id="over"></div>
   <div class="bottom">
-    <div class="grips" id="grips" role="group" aria-label="Ote" hidden>
-      <button type="button" aria-pressed="true">Jaloilleen</button><button type="button" aria-pressed="false">Kyljelleen</button><button type="button" aria-pressed="false">Selälleen</button>
-    </div>
     <div class="next" id="next" role="status"><i class="dot"></i><span id="status"></span></div>
   </div>
   <button class="mute corner" id="muteBtn" aria-label="Mykistä" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>

@@ -77,9 +77,11 @@ function broadside() {
     side.add(mesh(new THREE.BoxGeometry(0.62, 0.34, 0.14), MAT.olive, 0, 0, s * 0.05));
     side.add(mesh(new THREE.BoxGeometry(0.66, 0.06, 0.16), MAT.brass, 0, 0.17, s * 0.05));
     for (const x of [-0.15, 0.15]) {
-      side.add(mesh(cylZ(0.085, 0.16, 20), MAT.dark, x, 0, s * 0.18));
-      side.add(mesh(cylZ(0.06, 0.34, 20, 0.07), MAT.steel, x, 0, s * 0.33));
-      side.add(mesh(cylZ(0.075, 0.05, 20), MAT.brass, x, 0, s * 0.48));
+      const barrel = new THREE.Group(); barrel.name = "barrel"; barrel.position.set(x, 0, s * 0.14); side.add(barrel);
+      barrel.add(mesh(new THREE.SphereGeometry(0.095, 20, 14), MAT.dark, 0, 0, s * 0.02));
+      barrel.add(mesh(cylZ(0.085, 0.12, 20), MAT.dark, 0, 0, s * 0.06));
+      barrel.add(mesh(cylZ(0.06, 0.34, 20, 0.07), MAT.steel, 0, 0, s * 0.19));
+      barrel.add(mesh(cylZ(0.075, 0.05, 20), MAT.brass, 0, 0, s * 0.34));
     }
     for (const x of [-0.26, 0, 0.26]) side.add(mesh(new THREE.SphereGeometry(0.025, 8, 6), MAT.brass, x, -0.12, s * 0.125));
   }
@@ -105,7 +107,7 @@ function rockets() {
 // "yaw" kääntyy possun oman pystyakselin ympäri, "aim" kallistuu haarukan akselilla.
 // Rajat ovat possun koordinaateissa, joten asento kääntää ne mukanaan.
 // Lepoasennossa piiput osoittavat -x eli suoraan taaksepäin; "spin" pyörittää piippuja.
-export const GATLING = { mount: [-1.2, -0.1, 0], muzzle: -0.86, yaw: 60, pitch: [-15, 35], yawRate: 120, pitchRate: 90, range: 7.5 };
+export const GATLING = { mount: [-1.2, -0.1, 0], muzzle: -0.86, yaw: 75, pitch: [-15, 35], yawRate: 120, pitchRate: 90, range: 7.5 };
 function gatling() {
   const g = new THREE.Group();
   const base = new THREE.Group(); base.position.set(...GATLING.mount); base.name = "gatlingBase"; g.add(base);
@@ -173,9 +175,11 @@ function shotguns() {
       side.add(mesh(cyl(0.032, 0.13, 10), MAT.red, x, 0.08, s * 0.13));
       side.add(mesh(cyl(0.034, 0.03, 10), MAT.brass, x, 0.0, s * 0.13));
     }
-    side.add(mesh(cylZ(0.085, 0.36, 18), MAT.steel, 0.1, -0.03, s * 0.28));
-    side.add(mesh(cyl(0.17, 0.16, 24, 0.09).rotateX(s * Math.PI / 2), MAT.dark, 0.1, -0.03, s * 0.52));
-    side.add(mesh(new THREE.TorusGeometry(0.165, 0.02, 8, 28), MAT.brass, 0.1, -0.03, s * 0.6));
+    const barrel = new THREE.Group(); barrel.name = "barrel"; barrel.position.set(0.1, -0.03, s * 0.14); side.add(barrel);
+    barrel.add(mesh(new THREE.SphereGeometry(0.11, 20, 14), MAT.dark, 0, 0, s * 0.02));
+    barrel.add(mesh(cylZ(0.085, 0.36, 18), MAT.steel, 0, 0, s * 0.14));
+    barrel.add(mesh(cyl(0.17, 0.16, 24, 0.09).rotateX(s * Math.PI / 2), MAT.dark, 0, 0, s * 0.38));
+    barrel.add(mesh(new THREE.TorusGeometry(0.165, 0.02, 8, 28), MAT.brass, 0, 0, s * 0.46));
     side.add(mesh(cylZ(0.12, 0.1, 22), MAT.oliveDark, -0.17, 0.02, s * 0.2));
   }
   g.add(strapAt(-0.18));
@@ -417,37 +421,37 @@ function smoke() {
 
 export const GEAR = {
   // Aseet. free = toimiiko kiinnike asennoissa [kyljellään, selällään, jaloillaan, kärsällään, poskellaan]
-  mortar: { make: mortar, name: "Mörssäri", slot: "Selkä", kind: "ase", price: 12, dmg: 4, range: 10, arc: "360°", free: [1, 0, 1, 1, 1],
-    mount: "Torni", turn: 40, pitch: "45…80°", rof: "2 kranaattia", note: "Ampuu kaaren yli esteiden. Minimikantama 3." },
-  rifle: { make: rifle, name: "Pitkäpiippu", slot: "Selkä", kind: "ase", price: 14, dmg: 4, range: 13, arc: "360°", free: [1, 0, 1, 1, 1],
+  mortar: { make: mortar, name: "Mörssäri", slot: "Selkä", kind: "ase", price: 12, dmg: 7, range: 10, arc: "360°", free: [1, 0, 1, 1, 1],
+    mount: "Torni", turn: 40, pitch: "45…80°", rof: "2 kranaattia", note: "Ampuu kaaressa possujen yli. Minimikantama 3." },
+  rifle: { make: rifle, name: "Pitkäpiippu", slot: "Selkä", kind: "ase", price: 14, dmg: 6, range: 13, arc: "360°", free: [1, 0, 1, 1, 1],
     mount: "Torni", turn: 35, pitch: "−10…+20°", rof: "1 laukaus", note: "Hidas torni, yksi tarkka laukaus. Laser näyttää linjan. Pääosuma ×2, läpäisee." },
-  broadside: { make: broadside, name: "Laitatykit", slot: "Kylki", kind: "ase", price: 8, dmg: 3, range: 7, arc: "±10°", free: [0, 1, 1, 1, 1],
-    mount: "Kiinteä", turn: 0, pitch: "±10°", rof: "2 + 2", note: "Osoittaa sinne, mihin possu laskeutui." },
-  shotguns: { make: shotguns, name: "Haulikot", slot: "Kylki", kind: "ase", price: 10, dmg: 9, range: 6.5, arc: "±30°", free: [0, 1, 1, 1, 1],
-    mount: "Kiinteä", turn: 0, pitch: "±10°", rof: "12 haulia", note: "Lähietäisyydeltä isku heittää kohteen asennosta." },
+  broadside: { make: broadside, name: "Laitatykit", slot: "Kylki", kind: "ase", price: 8, dmg: 3, range: 7, arc: "±25°", free: [0, 1, 1, 1, 1],
+    mount: "Nivel", turn: 60, pitch: "±10°", rof: "2 + 2", note: "Kattaa kummankin kyljen edustan." },
+  shotguns: { make: shotguns, name: "Haulikot", slot: "Kylki", kind: "ase", price: 10, dmg: 9, range: 6.5, arc: "±40°", free: [0, 1, 1, 1, 1],
+    mount: "Nivel", turn: 60, pitch: "±10°", rof: "12 haulia", note: "Lähietäisyydeltä isku heittää kohteen asennosta." },
   rockets: { make: rockets, name: "Rakettipesä", slot: "Sorkat", kind: "ase", price: 15, dmg: 6, range: 14, arc: "putket", free: [1, 1, 0, 0, 0],
     mount: "Putket", turn: 200, pitch: "–", rof: "3 rakettia", note: "Lähtevät putkien suuntaan ja kaartavat kohteeseen." },
-  mines: { make: mines, name: "Miinakasetti", slot: "Sorkat", kind: "ase", price: 10, dmg: 7, range: 2, arc: "–", free: [1, 1, 1, 1, 1],
-    mount: "Pudottaa", turn: 0, pitch: "–", rof: "3 miinaa", note: "Putoavat lentoradan alle. Suora osuma räjähtää heti, muut jäävät pöydälle ja liukuvat magneetilla lähelle tulevaa vihollista kohti." },
-  gatling: { make: gatling, name: "Pyörretykki", slot: "Häntä", kind: "ase", price: 16, dmg: 6, range: 7.5, arc: "±60°", free: [1, 1, 1, 0, 1],
+  mines: { make: mines, name: "Miinakasetti", slot: "Sorkat", kind: "ase", price: 12, dmg: 4, range: 2, arc: "–", free: [1, 1, 1, 1, 1],
+    mount: "Levittää", turn: 0, pitch: "–", rof: "3 miinaa", note: "Leviävät laskeutuneen possun ympärille ja jäävät pöydälle. Liukuvat magneetilla lähelle tulevaa vihollista kohti." },
+  gatling: { make: gatling, name: "Pyörretykki", slot: "Häntä", kind: "ase", price: 16, dmg: 6, range: 7.5, arc: "±75°", free: [1, 1, 1, 0, 1],
     mount: "Haarukka", turn: 120, pitch: "−15…+35°", rof: "11 / s", note: "Takaisku kääntää possua. Hajonta kasvaa kuumetessa." },
   tesla: { make: tesla, name: "Teslakela", slot: "Häntä", kind: "ase", price: 13, dmg: 5, range: 5, arc: "360°", free: [1, 1, 1, 1, 1],
     mount: "Ei tähtäystä", turn: 0, pitch: "–", rof: "1 purkaus", note: "Hyppää lähimpään possuun ja siitä seuraavaan. Myös omaan." },
-  flamer: { make: flamer, name: "Liekinheitin", slot: "Kärsä", kind: "ase", price: 13, dmg: 9, range: 4.3, arc: "±35°", free: [1, 1, 1, 0, 1],
+  flamer: { make: flamer, name: "Liekinheitin", slot: "Kärsä", kind: "ase", price: 13, dmg: 9, range: 5, arc: "±50°", free: [1, 1, 1, 0, 1],
     mount: "Kääntyvä", turn: 60, pitch: "−20…+15°", rof: "2 s suihku", note: "Sytyttää huovan. Palava possu ottaa vahinkoa 3 s." },
-  harpoon: { make: harpoon, name: "Harppuuna", slot: "Kärsä", kind: "ase", price: 10, dmg: 6, range: 9, arc: "±30°", free: [1, 1, 1, 0, 1],
+  harpoon: { make: harpoon, name: "Harppuuna", slot: "Kärsä", kind: "ase", price: 8, dmg: 8, range: 9, arc: "±45°", free: [1, 1, 1, 0, 1],
     mount: "Kääntyvä", turn: 30, pitch: "±15°", rof: "1 harppuuna", note: "Kelaa kohteen luoksesi. Voi kaataa sen asennosta." },
   // Lisäosat
   helmet: { make: helmet, name: "Kypärä", slot: "Pää", kind: "lisä", price: 8, perk: "Pää −8", note: "Ottaa pääosumista yhteensä 8 vahinkoa ja lentää sitten irti. Pää on possun isoin maali." },
   springs: { make: springs, name: "Jousisorkat", slot: "Jalat", kind: "lisä", price: 9, perk: "Tömähdys 4", note: "Laskeutuminen lähettää paineaallon: 4 vahinkoa vihollisille 2,4 säteellä. Pomppii, joten asento on arvoitus." },
-  belt: { make: leadBelt, name: "Lyijyvyö", slot: "Vyötärö", kind: "lisä", price: 8, perk: "Kunto +5", note: "Lyijyä vyötäröllä. Possu nousee useammin jaloilleen, ja iskut siirtävät sitä puolet vähemmän." },
-  plates: { make: plates, name: "Panssarilevyt", slot: "Kyljet", kind: "lisä", price: 10, perk: "Kylki −2", note: "Kylkeen osuvat luodit ja haulit sekä räjähdykset tekevät 2 vähemmän. Raskas: heitto −15 %." },
+  belt: { make: leadBelt, name: "Lyijyvyö", slot: "Vyötärö", kind: "lisä", price: 8, perk: "Kunto +5", note: "Lyijyä vyötäröllä. Possu laskeutuu useammin jaloilleen, ja iskut siirtävät sitä puolet vähemmän." },
+  plates: { make: plates, name: "Panssarilevyt", slot: "Kyljet", kind: "lisä", price: 10, perk: "Kylki −2", note: "Kylkeen osuvat luodit ja haulit sekä räjähdykset tekevät 2 vähemmän. " },
   spikes: { make: spikes, name: "Piikkivaljaat", slot: "Valjaat", kind: "lisä", price: 9, perk: "Törmäys 3", note: "Possu, johon törmätään tai joka törmää sinuun, ottaa 3 vahinkoa. Harppuuna kelaa piikkeihin asti." },
   gyro: { make: gyro, name: "Gyrovakain", slot: "Selkä", kind: "lisä", price: 9, perk: "Kääntyy 30°", note: "Vääntää laskeutunutta possua, kun kylki- tai kärsäase jää juuri kohteen ohi. Takaisku −60 %." },
-  periscope: { make: periscope, name: "Periskooppi", slot: "Pää", kind: "lisä", price: 8, perk: "Kantama +35 %", note: "Tähtäävät aseet näkevät pidemmälle. Mörssäri näkee pylväiden yli." },
-  fins: { make: fins, name: "Evät", slot: "Perä", kind: "lisä", price: 7, perk: "Tarkka heitto", note: "Jarruttaa kierrettä, joten possu pysyy asennossa, jossa se heitettiin. Käsi tärisee puolet vähemmän." },
+  periscope: { make: periscope, name: "Periskooppi", slot: "Pää", kind: "lisä", price: 8, perk: "Kantama +35 %", note: "Kantaa ja tähtää pidemmälle kaikilla possun aseilla." },
+  fins: { make: fins, name: "Evät", slot: "Perä", kind: "lisä", price: 7, perk: "Tarkka heitto", note: "Ohjaa possun lennossa valittuun paikkaan ja jarruttaa kierrettä." },
   deadman: { make: deadman, name: "Kuolinpanos", slot: "Kylki", kind: "lisä", price: 6, perk: "Räjähtää kuollessa", note: "Laukeaa 0,6 s kuoleman jälkeen. 5–10 vahinkoa kaikille 3 säteellä. Myös omille." },
-  smoke: { make: smoke, name: "Savuheitin", slot: "Hartiat", kind: "lisä", price: 8, perk: "Hajonta ×3", note: "Laukeaa kerran vuorossa, kun possuun lukitaan tai osutaan. Savun läpi hajonta kolminkertaistuu, lukitus hidastuu ja laser ei näe." },
+  smoke: { make: smoke, name: "Savuheitin", slot: "Hartiat", kind: "lisä", price: 8, perk: "Hajonta ×3", note: "Laukeaa kerran erässä, kun possuun lukitaan tai osutaan. Savun läpi hajonta kolminkertaistuu, lukitus hidastuu ja laser ei näe." },
 };
 
 export function makeGear(id) {

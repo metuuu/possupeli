@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#170b11">
+<title>Possupeli – valikko</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../src/css/base.css">
+<link rel="stylesheet" href="../src/css/game.css">
+<style>
+body { height: 100dvh; overflow: hidden; background: #0b0508; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.seam { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.seam line { stroke: var(--gold); stroke-width: 4; }
+.ui { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+.logo { position: absolute; left: 50%; top: max(5vh, 28px); transform: translateX(-50%); font: 800 clamp(58px, 9vw, 132px)/.9 var(--display); letter-spacing: -.02em; white-space: nowrap; text-shadow: 0 4px 34px rgba(10, 3, 6, .6); transform-origin: 50% 0; transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+.logo em { font-style: normal; color: var(--pink); }
+.menu .logo { transform: translateX(-50%) scale(.46); }
+
+.start { position: absolute; left: 50%; bottom: max(8vh, 40px); transform: translateX(-50%); min-width: 250px; height: 68px; border: 0; border-radius: 18px; overflow: hidden; background: #3a2618; color: var(--gold-ink); font: 800 24px var(--ui); pointer-events: auto; transition: opacity .3s, transform .3s; }
+.start i { position: absolute; inset: 0; background: var(--gold); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform .3s; }
+.start span { position: relative; opacity: 0; transition: opacity .2s; }
+.start.ready span { opacity: 1; }
+.start:active { transform: translateX(-50%) scale(.97); }
+.menu .start { opacity: 0; pointer-events: none; transform: translate(-50%, 24px); visibility: hidden; transition: opacity .3s, transform .3s, visibility 0s .3s; }
+
+.mode { position: absolute; bottom: max(6vh, 32px); display: flex; flex-direction: column; opacity: 0; transform: translateY(26px); transition: opacity .45s .15s, transform .55s .15s cubic-bezier(.2, .8, .2, 1); visibility: hidden; }
+.menu .mode { opacity: 1; transform: none; visibility: visible; }
+#mVanilla { left: clamp(24px, 5vw, 80px); align-items: flex-start; }
+#mArena { right: clamp(24px, 5vw, 80px); align-items: flex-end; text-align: right; }
+.pick { border: 0; padding: 0; background: none; pointer-events: auto; font: 800 clamp(50px, 7.4vw, 112px)/.86 var(--display); letter-spacing: -.02em; color: var(--ink); opacity: .5; transform: scale(.62); transition: opacity .3s, transform .45s cubic-bezier(.2, .8, .2, 1), color .3s; text-shadow: 0 4px 30px rgba(10, 3, 6, .7); }
+#mVanilla .pick { transform-origin: 0 100%; } #mArena .pick { transform-origin: 100% 100%; }
+.pick:hover { opacity: .85; }
+.on .pick { opacity: 1; transform: none; }
+#mArena.on .pick { color: #ff5a48; } #mVanilla.on .pick { color: var(--pink); }
+.more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .45s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
+.on .more { grid-template-rows: 1fr; opacity: 1; }
+.more > div { overflow: hidden; margin: 0 -8px; padding: 0 8px; display: flex; flex-direction: column; align-items: inherit; visibility: hidden; transition: visibility 0s .3s; }
+.on .more > div { visibility: visible; transition: none; }
+#mArena .more > div { align-items: flex-end; }
+.what { text-wrap: balance; margin: 12px 0 20px; font-size: 19px; font-weight: 500; color: var(--ink); text-shadow: 0 1px 14px rgba(10, 3, 6, .95); }
+.go { display: flex; gap: 10px; padding: 4px; margin: 0 -4px; }
+.go .btn { box-shadow: none; }
+.go .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.go button { pointer-events: auto; min-width: 156px; }
+#mArena .btn-primary { background: #ff5a48; color: #240406; }
+#mArena .btn-ghost { color: var(--ink); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+
+.corner { position: absolute; right: clamp(16px, 2.5vw, 36px); top: max(3.4vh, 20px); display: flex; gap: 8px; opacity: 0; transition: opacity .4s .2s; visibility: hidden; }
+.menu .corner { opacity: 1; visibility: visible; }
+.corner button { pointer-events: auto; }
+.corner .off, .corner [aria-pressed="true"] .wave { display: none; } .corner [aria-pressed="true"] .off { display: inline; }
+.q { font: 800 24px/1 var(--display); }
+.veil { position: fixed; inset: 0; z-index: 9; background: var(--bg-deep); transition: opacity .35s; } .veil.off { opacity: 0; pointer-events: none; }
+
+@media (max-aspect-ratio: 9/10) {
+  .logo { font-size: clamp(54px, 17vw, 110px); }
+  .menu .logo { transform: translateX(-50%) translateX(calc(-50vw + 50% * .4 + 22px)) scale(.4); }
+  #mVanilla { top: max(12.5vh, 88px); bottom: auto; }
+  .pick { font-size: clamp(52px, 16vw, 104px); }
+  #mVanilla .pick { transform-origin: 0 0; }
+  .what { font-size: 17px; margin: 8px 0 14px; }
+  .go button { min-width: 128px; height: 54px; }
+}
+@media (max-height: 480px) { .what { margin: 6px 0 10px; font-size: 16px; } .go button { height: 48px; } .pick { font-size: 60px; } }
+@media (prefers-reduced-motion: reduce) { .logo, .mode, .pick, .more, .start { transition-duration: .01s; transition-delay: 0s; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<svg class="seam" id="seam" aria-hidden="true"><line id="line"/></svg>
+<main class="ui" id="ui">
+  <h1 class="logo">Possu<em>peli</em></h1>
+  <button class="start" id="start" disabled aria-label="Ladataan"><i></i><span>Aloita</span></button>
+  <section class="mode" id="mVanilla">
+    <button class="pick" id="pVanilla" aria-pressed="false">Vanilla</button>
+    <div class="more"><div>
+      <p class="what">Ensimmäinen sataan voittaa.</p>
+      <div class="go"><button class="btn btn-primary" data-go="vanilla" id="goVanilla">Pelaa</button></div>
+    </div></div>
+  </section>
+  <section class="mode" id="mArena">
+    <button class="pick" id="pArena" aria-pressed="false">Arena</button>
+    <div class="more"><div>
+      <p class="what" id="wArena">Kerää rahat. Osta aseet. Tapa Clauden possut.</p>
+      <div class="go"><button class="btn btn-ghost" data-go="new" id="fresh" hidden>Uusi peli</button><button class="btn btn-primary" data-go="arena" id="goArena">Pelaa</button></div>
+    </div></div>
+  </section>
+  <div class="corner">
+    <button class="icon-btn" id="rulesBtn" aria-label="Säännöt"><span class="q" aria-hidden="true">?</span></button>
+    <button class="icon-btn" id="muteBtn" aria-label="Mykistä" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+  </div>
+</main>
+<dialog class="sheet" id="rules" aria-labelledby="rulesTitle">
+  <div class="sheet-head"><h2 id="rulesTitle" tabindex="-1" autofocus>Säännöt</h2><button class="icon-btn soft" data-close aria-label="Sulje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="lead" id="rulesLead"></p>
+  <dl class="score-list">
+    <div><dt>Selällään</dt><dd>5</dd></div><div><dt>Jaloillaan</dt><dd>5</dd></div><div><dt>Kärsällään</dt><dd>10</dd></div><div><dt>Poskellaan</dt><dd>15</dd></div><div><dt>Tupla</dt><dd class="gold">×4</dd></div>
+  </dl>
+  <dl class="score-list">
+    <div><dt>Samalla kyljellä</dt><dd>1</dd></div><div><dt>Eri kyljet</dt><dd class="bad">Vuoron pisteet menevät</dd></div><div><dt>Possut koskettaa</dt><dd class="bad">Kaikki pisteet menevät</dd></div>
+  </dl>
+</dialog>
+<div class="veil" id="veil"></div>
+<script type="module" src="possusota/valikko.js"></script>
+</body>
+</html>

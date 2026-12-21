@@ -3,7 +3,7 @@ import * as THREE from "../../src/vendor/three.module.js";
 import { makePigMesh } from "../../src/js/pig-model.js";
 import { PIG, S } from "../../src/js/physics.js";
 import { GEAR, makeGear, ghostOf, inner, spinAll, SPRING_H } from "./gear.js";
-import { enter, save, go, reveal, buy as buyFor, rollOffers, replaces, refund, claudeShops, whoStarts, drawHearts, startSound, sound, isWeapon, WEAPON_SLOTS, pigHp, HELMET_HP } from "./run.js";
+import { enter, save, go, reveal, buy as buyFor, rollOffers, refund, claudeShops, drawHearts, startSound, sound, isWeapon, WEAPON_SLOTS, pigHp, HELMET_HP } from "./run.js";
 
 const $ = (s) => document.querySelector(s);
 const COIN = '<svg class="coin" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#f2b84b"/><circle cx="13" cy="13" r="8" fill="none" stroke="#2a0f17" stroke-opacity=".3" stroke-width="2"/></svg>';
@@ -17,6 +17,8 @@ let sel = 0;
 const gunAt = (i, slot) => team[i].gear.find((id) => isWeapon(id) && GEAR[id].slot === slot);
 const augsOf = (i) => team[i].gear.filter((id) => !isWeapon(id));
 const TOUCH = matchMedia("(hover: none)");
+const SWAP = '<svg class="swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/></svg>';
+const CHECK = '<svg class="swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4.5 4.5L19 7"/></svg>';
 // Paikan kohta possun mallikoordinaateissa (nimilappu possun viereen)
 const ANCHOR = {
   mortar: [0.05, 1.55, 0], broadside: [0.42, 0.3, 1.05], rockets: [0, -1.25, 0.5], gatling: [-1.95, 0, 0],
@@ -69,7 +71,7 @@ function frame() {
   const tall = w <= 820, k = tall ? Math.max(1, 1.02 / cam.aspect) : 1;
   cam.position.set(0, 2.5 * k, 12.2 * k);
   cam.lookAt(0, 0.55, 0);
-  cam.setViewOffset(w, h, 0, h * (tall ? 0.045 : 0.13), w, h);
+  cam.setViewOffset(w, h, 0, h * (tall ? 0.045 : 0.09), w, h);
   cam.updateProjectionMatrix();
   T.setSize(w, h, false);
 }
@@ -86,6 +88,10 @@ function makeView(el, id, spin = 0.6) {
   const r = new THREE.DirectionalLight(0xff8fb0, 0.5); r.position.set(-4, 2, -4); sc.add(r);
   const g = makeGear(id);
   g.children.filter((o) => o.name === "strap").forEach((o) => g.remove(o));
+  if (id === "springs") {                                  // yksi jousi riittää kuvaksi, ja tumma teräs vaalenee
+    g.children.slice(2).forEach((o) => g.remove(o));
+    g.children[0].material = new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.35, metalness: 0.2 });
+  }
   g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3());
   const rad = box.getBoundingSphere(new THREE.Sphere()).radius;
@@ -129,102 +135,149 @@ function renderSquad() {
 }
 function selectPig(i) {
   if (i === sel) return;
-  clearPreview();
+  drop();
   sel = i;
   pigs.forEach((p, k) => (p.g.visible = k === i));
   pigs[i].g.position.y = standHeight(i) + 2.4; pigs[i].g.userData.vy = 0;
-  renderSlots(); renderShelf(); renderStats(); renderSquad();
+  paint(true); renderShelf(); renderSquad();
 }
 
-// ---- Käyttöliittymä ----
-function tilesHTML() {
-  const as = augsOf(sel);
-  const w = WEAPON_SLOTS.map((s) => [s, gunAt(sel, s)]).map(([s, id]) => `<div class="slot${id ? " full" : ""}" data-gid="${id || ""}"><div class="well"></div><span class="caps">${s}</span></div>`);
-  const a = [0, 1].map((k) => `<div class="slot aug${as[k] ? " full" : ""}" data-gid="${as[k] || ""}"><div class="well"></div><span class="caps">Lisä</span></div>`);
-  return w.join("") + '<div class="sep" style="grid-column: 1 / -1"></div>' + a.join("");
+// ---- Varustuspaikat ----
+// Viisi asepaikkaa ja kaksi lisäosapaikkaa. Rivit pysyvät, sisältö vaihtuu: esikatselu näkyy samassa paikassa, johon osto päätyy.
+const AUG0 = WEAPON_SLOTS.length, SLOTS = [...WEAPON_SLOTS, "Lisäosa", "Lisäosa"];
+const inSlot = (k) => (k < AUG0 ? gunAt(sel, WEAPON_SLOTS[k]) : augsOf(sel)[k - AUG0]) || null;
+// Mihin paikkoihin tavara kelpaa: aseella on yksi, lisäosalla vapaa tai molemmat täydet, joista pelaaja valitsee
+function slotsFor(id) {
+  if (team[sel].gear.includes(id)) return [];
+  if (isWeapon(id)) return [WEAPON_SLOTS.indexOf(GEAR[id].slot)];
+  const n = augsOf(sel).length; return n < 2 ? [AUG0 + n] : [AUG0, AUG0 + 1];
 }
-function renderSlots() {
-  for (const el of [...views.keys()]) if (el.closest("#slots")) views.delete(el);
-  $("#slots").innerHTML = tilesHTML();
-  $("#slots").querySelectorAll(".slot").forEach((s) => {
-    const id = s.dataset.gid;
-    if (id) makeView(s.querySelector(".well"), id, 0.4);
-    s.addEventListener("pointerenter", () => id && showTag(id));
-    s.addEventListener("pointerleave", hideTag);
+const costAt = (id, k) => GEAR[id].price - (inSlot(k) ? refund(inSlot(k)) : 0);
+let pv = null;       // esikatselu: { id, slots, at } — at null, kun paikka on vielä valitsematta
+let held = null;     // kortti, joka odottaa paikan valintaa tai (kosketuksella) toista painallusta
+const rows = SLOTS.map((name, k) => {
+  const el = document.createElement("button");
+  el.type = "button"; el.tabIndex = -1;
+  el.innerHTML = `<span class="well"></span><span class="lbl"><span class="caps"></span><b></b></span><span class="back"></span>`;
+  if (k === AUG0) { const d = document.createElement("div"); d.className = "sep"; $("#slots").append(d); }
+  $("#slots").append(el);
+  const r = { el, well: el.children[0], caps: el.querySelector(".caps"), nm: el.querySelector("b"), back: el.children[2], shown: null, wait: false };
+  el.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "touch") return;
+    if (held && pv?.slots.includes(k)) preview(held.id, k); else if (!pv && inSlot(k)) showTag(inSlot(k), k);
   });
+  el.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "touch") return;
+    if (held) preview(held.id); else if (!pv) hideTag();
+  });
+  el.addEventListener("click", () => { if (held && pv?.slots.includes(k)) buy(held.k, k); });
+  return r;
+});
+function paint(fresh) {
+  rows.forEach((r, k) => {
+    const cur = inSlot(k), hit = pv?.at === k, pick = !!pv && pv.slots.length > 1 && !hit && pv.slots.includes(k);
+    const show = r.wait ? null : hit ? pv.id : cur;
+    if (r.shown !== show || fresh) { views.delete(r.well); if (show) makeView(r.well, show, 0.4); r.shown = show; }
+    r.el.className = `slot${k >= AUG0 ? " aug" : ""}${show ? " full" : ""}${hit ? " hot" : ""}${pick ? " pick" : ""}`;
+    r.el.tabIndex = held && pv?.slots.includes(k) ? 0 : -1;
+    r.caps.innerHTML = hit && cur ? `<s>${GEAR[cur].name}</s>` : SLOTS[k];
+    r.nm.textContent = show ? GEAR[show].name : "";
+    r.back.innerHTML = (hit || pick) && cur ? `${pick ? SWAP : ""}+${refund(cur)}${COIN}` : "";
+    r.el.setAttribute("aria-label", `${SLOTS[k]}: ${cur ? GEAR[cur].name : "tyhjä"}`);
+  });
+  renderStats();
 }
+
+// ---- Hylly ----
+function priceHTML(id) {
+  const to = slotsFor(id), full = GEAR[id].price;
+  if (!to.length) return `<span class="price own">${CHECK}</span>`;
+  if (!inSlot(to[0])) return `<span class="price">${COIN}${full}</span>`;
+  if (to.length > 1) return `<span class="price">${COIN}${full}</span>`;
+  return `<span class="price"><s>${full}</s>${COIN}${costAt(id, to[0])}</span>`;
+}
+const cheapest = (id) => Math.min(...slotsFor(id).map((k) => costAt(id, k)));
 function renderShelf() {
   for (const el of [...views.keys()]) if (el.closest("#shelf")) views.delete(el);
   const shelf = $("#shelf");
   shelf.innerHTML = run.offers.map((id, k) => {
     if (!id) return `<button class="card sold" disabled aria-label="Myyty"></button>`;
-    const it = GEAR[id], aug = it.kind === "lisä";
-    const sub = aug ? it.perk : it.slot;
+    const it = GEAR[id], aug = it.kind === "lisä", owned = !slotsFor(id).length;
     const stat = aug ? `<span class="caps">Lisäosa</span>` : `<span class="stat">${BURST}${it.dmg}</span>`;
-    return `<button class="card${aug ? " aug" : ""}${run.coins.me < priceOf(id) ? " poor" : ""}" data-k="${k}" aria-label="${it.name}, ${it.price} kolikkoa">
-      <div class="view"></div>
-      <div class="body"><span class="nm">${it.name}</span><span class="caps">${sub}</span>
-      <div class="row">${stat}<span class="price">${COIN}${it.price}</span></div></div></button>`;
+    return `<button class="card${aug ? " aug" : ""}${owned ? " owned" : run.coins.me < cheapest(id) ? " poor" : ""}" data-k="${k}" aria-label="${it.name}, ${it.price} kolikkoa">
+      <div class="view">${!owned && inSlot(slotsFor(id)[0]) ? SWAP : ""}</div>
+      <div class="body"><span class="nm">${it.name}</span><span class="caps">${aug ? it.perk : it.slot}</span>
+      <div class="row">${stat}${priceHTML(id)}</div></div></button>`;
   }).join("");
   shelf.querySelectorAll(".card[data-k]").forEach((c) => {
-    const id = run.offers[+c.dataset.k];
+    const k = +c.dataset.k, id = run.offers[k];
     makeView(c.querySelector(".view"), id);
     const v = views.get(c.querySelector(".view"));
-    c.addEventListener("pointerenter", (e) => { if (e.pointerType === "touch") return; v.hover = true; preview(id); });
-    c.addEventListener("pointerleave", (e) => { if (e.pointerType === "touch") return; v.hover = false; clearPreview(); });
-    c.addEventListener("focus", () => { if (c.matches(":focus-visible")) preview(id); });
-    c.addEventListener("blur", () => { if (!c.classList.contains("armed")) clearPreview(); });
-    // kosketuksella ensimmäinen painallus sovittaa, toinen ostaa
+    c.addEventListener("pointerenter", (e) => { if (e.pointerType === "touch") return; v.hover = true; if (!held) preview(id); });
+    c.addEventListener("pointerleave", (e) => { if (e.pointerType === "touch") return; v.hover = false; if (!held) clearPreview(); });
+    c.addEventListener("focus", () => { if (!held && c.matches(":focus-visible")) preview(id); });
+    c.addEventListener("blur", () => { if (!held) clearPreview(); });
     c.addEventListener("click", (e) => {
-      if ((e.pointerType === "touch" || (!e.pointerType && TOUCH.matches)) && !c.classList.contains("armed")) {
-        shelf.querySelectorAll(".armed").forEach((o) => o.classList.remove("armed"));
-        preview(id); c.classList.add("armed"); return;
+      e.stopPropagation();
+      const to = slotsFor(id), touch = e.pointerType === "touch" || (!e.pointerType && TOUCH.matches), again = held?.k === k;
+      if (!to.length) return;
+      if (to.length > 1) {                                  // paikat täynnä: kortti käteen, sitten valitaan syrjäytettävä
+        if (again) { drop(); if (!touch) preview(id); return; }
+        if (run.coins.me < cheapest(id)) return deny();
+        return hold(k, id, c);
       }
-      buy(+c.dataset.k);
+      if (touch && !again) return hold(k, id, c);           // kosketuksella ensimmäinen painallus sovittaa, toinen ostaa
+      buy(k, to[0]);
     });
   });
 }
+function hold(k, id, card) {
+  drop(); held = { k, id }; card.classList.add("armed"); document.body.classList.toggle("choosing", slotsFor(id).length > 1); preview(id);
+}
+function drop() {
+  held = null; document.body.classList.remove("choosing"); document.querySelectorAll("#shelf .armed").forEach((c) => c.classList.remove("armed")); clearPreview();
+}
+addEventListener("click", (e) => { if (held && !e.target.closest(".slot, .card")) drop(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape") { document.activeElement?.blur(); drop(); } });
 
-// Kortin esikatselu possun päällä
-function slotOf(id) { const it = GEAR[id]; return it.kind === "ase" ? it.slot : null; }
-function preview(id) {
+// Esikatselu: tavara paikassaan listassa ja possun päällä
+function preview(id, at = null) {
   clearPreview();
-  const i = sel, slot = slotOf(id), old = replaces(team[i], id);
-  if (old && !team[i].gear.includes(id)) mounted[i][old].visible = false;
-  if (!mounted[i][id]) { ghost = ghostOf(makeGear(id)); ghost.name = "ghost"; inner(pigs[i]).add(ghost); }
-  showTag(id, team[i].gear.includes(id) ? null : old);
-  if (slot) document.querySelectorAll("#slots .slot").forEach((s, k) => s.classList.toggle("hot", WEAPON_SLOTS[k] === slot));
+  const slots = slotsFor(id); if (!slots.length) return showTag(id);
+  if (at === null && slots.length === 1) at = slots[0];
+  pv = { id, slots, at };
+  const old = at === null ? null : inSlot(at);
+  if (old) mounted[sel][old].visible = false;
+  ghost = ghostOf(makeGear(id)); ghost.name = "ghost"; inner(pigs[sel]).add(ghost);
+  showTag(id, at); paint();
 }
 function clearPreview() {
   if (ghost) { ghost.parent.remove(ghost); ghost = null; }
-  document.querySelectorAll("#shelf .armed").forEach((c) => c.classList.remove("armed"));
   Object.values(mounted[sel]).forEach((g) => (g.visible = true));
-  document.querySelectorAll("#slots .slot.hot").forEach((s) => s.classList.remove("hot"));
-  hideTag();
+  hideTag(); if (pv) { pv = null; paint(); }
 }
-let tagId = null;
-// old = varuste, jonka ostos syrjäyttää: siitä saa puolet takaisin
-function showTag(id, old = null) {
+// Lappu varusteen kohdalla possussa; viiva yhdistää sen paikkaan listassa
+let tagId = null, tagRow = null;
+function showTag(id, k = null) {
   const it = GEAR[id], t = $("#tag");
   t.className = "tag" + (it.kind === "lisä" ? " aug" : "");
-  t.innerHTML = it.kind === "ase" ? `${it.slot} <i>· kantama ${String(it.range).replace(".", ",")} · ${it.arc}</i>` : `${it.name} <i>· ${it.perk}</i>`;
-  if (old) t.innerHTML += ` <s>${GEAR[old].name}</s> <i>+${refund(old)}</i>`;
-  t.hidden = false; tagId = id;
+  t.innerHTML = it.kind === "ase" ? `${it.name} <i>· kantama ${String(it.range).replace(".", ",")}</i>` : `${it.name} <i>· ${it.perk}</i>`;
+  t.hidden = false; tagId = id; tagRow = k;
+  $("#lead").setAttribute("class", it.kind === "lisä" ? "aug" : "");
 }
-function hideTag() { $("#tag").hidden = true; tagId = null; }
+function hideTag() { $("#tag").hidden = true; tagId = tagRow = null; $("#lead").style.display = "none"; }
 
-// Mitkä aseet laukeavat missäkin otteessa. Otteen valitset itse taistelussa.
-const GRIP = [["Jalat", 2], ["Kylki", 0], ["Selkä", 1]];
+// Aseet: vahinko ja asennot, joissa ne ampuvat. Esikatselussa uusi ja syrjäytyvä ase allekkain.
+const POSES = [["Jaloillaan", 2, 0], ["Kyljellään", 0, 90], ["Selällään", 1, 180]];
+const poseIcon = (deg) => `<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(${deg} 12 11)"><path d="M7.5 6.5L6 2.5l4 2zM16.5 6.5L18 2.5l-4 2z"/><circle cx="12" cy="10" r="6"/><rect x="7.4" y="14" width="3" height="5" rx="1"/><rect x="13.6" y="14" width="3" height="5" rx="1"/></g><path class="gr" d="M3 22h18"/></svg>`;
 function renderStats() {
-  const guns = WEAPON_SLOTS.map((s) => gunAt(sel, s)).filter(Boolean);
-  $("#weapons").innerHTML = guns.length ? `<div class="grid"><span></span>${GRIP.map(([n]) => `<span class="caps">${n}</span>`).join("")}` + guns.map((id) => {
+  const list = WEAPON_SLOTS.flatMap((s, k) => { const cur = gunAt(sel, s), hit = pv?.at === k; return [cur && [cur, hit ? "gone" : ""], hit && [pv.id, "new"]].filter(Boolean); });
+  $("#weapons").innerHTML = list.length ? `<div class="grid"><span></span><span class="hd">${BURST}</span>${POSES.map(([n, , d]) => `<span class="hd" role="img" aria-label="${n}">${poseIcon(d)}</span>`).join("")}` + list.map(([id, cls]) => {
     const it = GEAR[id];
-    return `<span class="wn">${it.name}</span>` + GRIP.map(([n, k]) => `<i class="${it.free[k] ? "yes" : "no"}" role="img" aria-label="${n}: ${it.free[k] ? "ampuu" : "ei ammu"}"></i>`).join("");
+    return `<span class="wn ${cls}">${it.name}</span><span class="dn ${cls}">${it.dmg}</span>` + POSES.map(([n, k]) => `<i class="${it.free[k] ? "yes" : "no"} ${cls}" role="img" aria-label="${n}: ${it.free[k] ? "ampuu" : "ei ammu"}"></i>`).join("");
   }).join("") + "</div>" : `<span class="caps">Ei aseita</span>`;
 }
 
-// Hinta valitulle possulle: vaihdossa vanhasta saa puolet takaisin
-const priceOf = (id) => GEAR[id].price - (replaces(team[sel], id) ? refund(replaces(team[sel], id)) : 0);
 function setCoins(bump) {
   $("#coinVal").textContent = run.coins.me;
   const c = $("#coins"); c.classList.remove("bump"); void c.offsetWidth; if (bump) c.classList.add("bump");
@@ -241,16 +294,25 @@ function payday() {
 }
 function deny() { const c = $("#coins"); c.classList.remove("deny"); void c.offsetWidth; c.classList.add("deny"); }
 
-function buy(k) {
+// Tavara lentää kortista paikkaansa, ja syrjäytetty kukkaroon
+function fly(id, from, to, done) {
+  if (reduce.matches) return done();
+  const el = document.createElement("div"); el.className = "fly"; document.body.append(el); makeView(el, id, 3);
+  const box = (r) => ({ left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  el.animate([box(from), box(to)], { duration: 380, easing: "cubic-bezier(.5,0,.2,1)", fill: "both" }).onfinish = () => { views.delete(el); el.remove(); done(); };
+}
+function buy(k, at) {
   const id = run.offers[k]; if (!id) return;
-  const i = sel, done = buyFor(run, "me", i, id);
-  if (!done) return deny();
-  if (done.old) unmount(i, done.old);
-  clearPreview();
-  mount(i, id, true);
+  const i = sel, old = inSlot(at), r = rows[at];
+  if (run.coins.me < costAt(id, at) || !buyFor(run, "me", i, id, old)) return deny();
+  const from = document.querySelector(`#shelf .card[data-k="${k}"] .view`).getBoundingClientRect(), well = r.well.getBoundingClientRect();
+  if (old) unmount(i, old);
+  drop(); mount(i, id, true);
   run.offers[k] = null; save(run);
-  sound.cue("pot"); setCoins(true);
-  renderShelf(); renderSlots(); renderStats();
+  sound.cue("pot"); setCoins(!old);
+  if (old) { const c = $("#coins .coin").getBoundingClientRect(); fly(old, well, c, () => setCoins(true)); }
+  r.wait = true; paint(); renderShelf();
+  fly(id, from, well, () => { r.wait = false; paint(); r.well.classList.remove("land"); void r.well.offsetWidth; r.well.classList.add("land"); });
   setTimeout(renderSquad, 450);
 }
 
@@ -258,12 +320,12 @@ const renderReroll = () => { $("#rerollVal").textContent = run.reroll; };
 $("#reroll").addEventListener("click", () => {
   if (run.coins.me < run.reroll) return deny();
   run.coins.me -= run.reroll++; run.offers = rollOffers(team); save(run);
-  sound.cue("reroll"); setCoins(true); renderReroll(); clearPreview();
+  sound.cue("reroll"); setCoins(true); renderReroll(); drop();
   renderShelf();
 });
 $("#fight").addEventListener("click", (e) => {
   e.currentTarget.disabled = true;
-  claudeShops(run); run.offers = null; run.starter = whoStarts(run);
+  claudeShops(run); run.offers = null;
   go(run, "fight");
 });
 document.querySelectorAll(".pig-card").forEach((b) => b.addEventListener("click", () => selectPig(+b.dataset.pig)));
@@ -281,7 +343,11 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let last = performance.now();
 function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
-  if (!drag && !reduce.matches) {
+  if (!drag && tagId) {                                    // esikatselussa possu kääntää varusteen esiin
+    const x = ANCHOR[tagId][0], want = x < -1.4 ? 0.55 : x > 1 ? -0.45 : 0, TAU = Math.PI * 2;
+    const d = ((((want - turn.rotation.y) % TAU) + TAU * 1.5) % TAU) - Math.PI;
+    turn.rotation.y += d * (reduce.matches ? 1 : 1 - Math.exp(-7 * dt)); yawVel = 0;
+  } else if (!drag && !reduce.matches) {
     yawVel += (0.25 - yawVel) * Math.min(1, dt * 2);
     turn.rotation.y += yawVel * dt;
   }
@@ -305,8 +371,16 @@ function loop(t) {
   if (tagId) {
     v3.set(...ANCHOR[tagId]); inner(pigs[i]).localToWorld(v3); v3.project(cam);
     const t2 = $("#tag");
-    t2.style.left = ((v3.x + 1) / 2) * innerWidth + "px";
-    t2.style.top = ((1 - v3.y) / 2) * innerHeight + "px";
+    // lappu varusteen yläpuolelle; jos se osuisi yläpalkkiin, varusteen viereen
+    const tall = innerWidth <= 820, hw = t2.offsetWidth / 2, top = tall ? 236 : 130, y0 = ((1 - v3.y) / 2) * innerHeight - 58, x0 = ((v3.x + 1) / 2) * innerWidth;
+    t2.style.left = Math.max(hw + 8, Math.min(innerWidth - hw - 8, y0 < top && !tall ? x0 - hw - 44 : x0)) + "px";
+    t2.style.top = Math.max(top, y0) + "px";
+    const L = $("#lead");
+    if (tagRow !== null) {
+      const a = rows[tagRow].el.getBoundingClientRect(), b = t2.getBoundingClientRect(), y = b.top + b.height / 2;
+      L.style.display = "";
+      L.firstElementChild.setAttribute("d", innerWidth > 820 ? `M${a.right + 4} ${a.top + a.height / 2}H${a.right + 9}V${y}H${b.left}` : `M${a.left + a.width / 2} ${a.bottom + 4}L${b.left + b.width / 2} ${b.top}`);
+    } else L.style.display = "none";
   }
 
   // pienoiskuvat
@@ -329,6 +403,6 @@ addEventListener("resize", frame);
 frame();
 $("#roundNo").textContent = run.round;
 drawHearts($("#hMe"), run.hearts.me); drawHearts($("#hAi"), run.hearts.ai);
-setCoins(false); payday(); renderReroll(); renderSlots(); renderShelf(); renderStats(); renderSquad();
-if (run.phase) { startSound(); sound.setTurn(false, true); reveal(); }
+setCoins(false); payday(); renderReroll(); paint(); renderShelf(); renderSquad();
+if (run.phase) { startSound("kauppa"); reveal(); }
 requestAnimationFrame(loop);

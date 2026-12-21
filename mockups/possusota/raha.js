@@ -1,5 +1,6 @@
 // Rahakierros: tavallinen noppapeli Claudea vastaan, mutta pisteet ovat kolikoita ja vuoroja on kaksi.
 import * as game from "../../src/js/main.js";
+import { prepareTracks } from "./musiikki.js";
 import { load, save, newRun, go, reveal, playing, setPlaying, TURNS, REROLL, wages, sound } from "./run.js";
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +19,7 @@ function play() {
   $("roundNo").textContent = run.round;
   document.body.classList.remove("intro-on");
   sound.start();
+  setTimeout(prepareTracks, 2500);                        // kaupan ja taistelun musiikki valmiiksi
   game.begin({
     turns: TURNS,
     state: run.money || { s: [run.coins.me, run.coins.ai], left: [TURNS, TURNS], p: 0 },

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Possusota – musiikki</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../src/css/base.css">
+<style>
+body { min-height: 100dvh; margin: 0; background: #0b0508; display: grid; grid-template-rows: repeat(4, minmax(210px, 1fr)); padding-bottom: 72px; }
+.track { --k: 0; position: relative; display: flex; flex-direction: column; justify-content: center; gap: clamp(18px, 4vh, 36px); padding: 28px clamp(20px, 6vw, 88px); overflow: hidden; isolation: isolate; }
+.track::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: calc(.32 + var(--k) * .68); transition: opacity .5s; }
+#kauppa { --c: var(--gold); }
+#kauppa::before { background: radial-gradient(ellipse 60% 110% at 24% 0%, #5a3318 0%, #2a1312 48%, #0f0709 100%); }
+#taistelu { --c: #ef4a3c; }
+#vanilla { --c: var(--pink); }
+#vanilla::before { background: radial-gradient(ellipse 60% 110% at 24% 0%, #6b2a3e 0%, #33131f 48%, #12070c 100%); }
+#arena { --c: #ff5a48; }
+#arena::before { background: radial-gradient(ellipse 60% 110% at 24% 0%, #4a0c10 0%, #22070b 48%, #0a0405 100%); }
+#taistelu::before { background: radial-gradient(ellipse 70% 120% at 76% 100%, #7a1218 0%, #380a13 46%, #0f0508 100%); }
+.track.on { --k: 1; }
+.head { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 28px); }
+.play { width: 76px; height: 76px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #1a0709; cursor: pointer; transition: transform .15s, filter .15s; }
+.play:hover { filter: brightness(1.1); } .play:active { transform: scale(.95); }
+.play:focus-visible, .wave:focus-visible, .vol input:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.play svg { width: 32px; height: 32px; } .play .b, .on .play .a { display: none; } .on .play .b { display: block; }
+.play:disabled { background: rgba(255,255,255,.1); color: transparent; cursor: default; }
+.play:disabled::after { content: ""; position: absolute; width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(255,255,255,.18); border-top-color: var(--c); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+h1 { margin: 0; font: 800 clamp(34px, 5vw, 60px)/1 var(--display); }
+.where { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--c); margin-bottom: 8px; }
+.time { margin-left: auto; font: 600 15px var(--ui); font-variant-numeric: tabular-nums; color: var(--mute); white-space: nowrap; }
+.wave { position: relative; height: clamp(72px, 13vh, 124px); cursor: pointer; border-radius: 6px; touch-action: manipulation; }
+.wave canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.parts { position: relative; height: 18px; margin-top: 10px; }
+.parts span { position: absolute; font-size: 13px; font-weight: 600; color: var(--mute); white-space: nowrap; transition: color .2s; }
+.parts span.now { color: var(--ink); }
+.vol { position: fixed; right: clamp(20px, 6vw, 88px); bottom: 14px; z-index: 2; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 18px; border-radius: 22px; background: #1c0d13; color: var(--mute); }
+.vol svg { width: 20px; height: 20px; } .vol input { width: 130px; accent-color: var(--ink); }
+@media (max-width: 600px) { .play { width: 62px; height: 62px; } .parts span { font-size: 11px; } .track { padding-block: 40px; } .vol { right: 50%; transform: translateX(50%); } .head { position: relative; } .time { position: absolute; right: 0; top: 0; font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .play:disabled::after { animation-duration: 3s; } }
+</style>
+</head>
+<body>
+<section class="track" id="kauppa"></section>
+<section class="track" id="taistelu"></section>
+<section class="track" id="vanilla"></section>
+<section class="track" id="arena"></section>
+<label class="vol" aria-label="Voimakkuus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><input type="range" id="vol" min="0" max="1" step="0.01" value="0.7"></label>
+<script type="module">
+import { TRACKS, render, lengthOf } from "./possusota/musiikki.js";
+const WHERE = { kauppa: "Kauppa", taistelu: "Taistelu", vanilla: "Valikko", arena: "Valikko" }, FADE = 0.35;
+const $ = (id) => document.getElementById(id), mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+let ctx, master, on = null;
+const T = {};
+
+function audio() {
+  if (!ctx) { ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = $("vol").value ** 2; master.connect(ctx.destination); }
+  ctx.resume();
+}
+function stop(t, keep) {
+  if (!t.src) return;
+  t.pos = keep ?? where(t); const g = t.gain.gain, n = ctx.currentTime;
+  g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); g.setTargetAtTime(0, n, FADE / 2); t.src.stop(n + FADE * 4); t.src = null;
+  t.el.classList.remove("on"); t.btn.setAttribute("aria-pressed", "false");
+}
+function play(t, from = t.pos) {
+  audio(); if (on && on !== t) stop(on, 0); else if (t.src) stop(t);
+  t.gain = ctx.createGain(); t.gain.connect(master); const n = ctx.currentTime;
+  t.gain.gain.setValueAtTime(from ? 0 : 1, n); t.gain.gain.setTargetAtTime(1, n, 0.02);
+  t.src = ctx.createBufferSource(); t.src.buffer = t.buf; t.src.loop = true; t.src.connect(t.gain); t.src.start(n, from); t.t0 = n - from;
+  t.el.classList.add("on"); t.btn.setAttribute("aria-pressed", "true"); on = t;
+}
+const where = (t) => (t.src ? (ctx.currentTime - t.t0) % t.len : t.pos);
+
+function draw(t) {
+  const c = t.cv, dpr = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight, p = where(t) / t.len;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); t.bars = null; }
+  const g = c.getContext("2d"), n = Math.floor(w / 5); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (t.buf && !t.bars) {
+    const d = t.buf.getChannelData(0), k = Math.floor(d.length / n); t.bars = [];
+    for (let i = 0; i < n; i++) { let s = 0; for (let j = i * k; j < (i + 1) * k; j += 7) s += d[j] * d[j]; t.bars.push(Math.sqrt(s / (k / 7))); }
+    const hi = Math.max(...t.bars), lo = Math.min(...t.bars) * 0.75; t.bars = t.bars.map((v) => (v - lo) / (hi - lo));
+  }
+  for (let i = 0; i < n; i++) {
+    const v = t.bars ? Math.max(0.06, t.bars[i]) : 0.05, past = i / n < p; g.globalAlpha = past ? 1 : 0.3; g.fillStyle = t.color;
+    g.beginPath(); g.roundRect(i * 5, (h - v * h) / 2, 3, Math.max(3, v * h), 1.5); g.fill();
+  }
+  g.globalAlpha = 1;
+  const bar = p * t.tr.bars; t.time.textContent = `${mmss(where(t))} / ${mmss(t.len)}`;
+  t.parts.forEach((e, i) => e.classList.toggle("now", !!t.src && bar >= t.tr.parts[i][0] && bar < (t.tr.parts[i + 1]?.[0] ?? 1e9)));
+}
+
+for (const id of Object.keys(WHERE)) { const tr = TRACKS[id];
+  const el = $(id), t = (T[id] = { id, tr, el, len: lengthOf(id), pos: 0 });
+  el.innerHTML = `<div class="head"><button class="play" type="button" disabled aria-pressed="false" aria-label="${tr.name}"><svg class="a" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg><svg class="b" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
+    <div><div class="where">${WHERE[id]}</div><h1>${tr.name}</h1></div><div class="time"></div></div>
+    <div><div class="wave"><canvas></canvas></div><div class="parts">${tr.parts.map(([b, n]) => `<span style="left:${(b / tr.bars) * 100}%">${n}</span>`).join("")}</div></div>`;
+  t.btn = el.querySelector(".play"); t.cv = el.querySelector("canvas"); t.time = el.querySelector(".time"); t.parts = [...el.querySelectorAll(".parts span")]; t.color = getComputedStyle(el).getPropertyValue("--c").trim();
+  if (t.color.startsWith("var")) t.color = getComputedStyle(document.documentElement).getPropertyValue("--gold").trim();
+  t.btn.onclick = () => (t.src ? stop(t) : play(t));
+  el.querySelector(".wave").onclick = (e) => { if (!t.buf) return; const r = t.cv.getBoundingClientRect(); play(t, Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width)) * t.len); };
+  render(id).then((b) => { t.buf = b; t.bars = null; t.btn.disabled = false; draw(t); });
+}
+$("vol").oninput = (e) => { if (master) master.gain.setTargetAtTime(e.target.value ** 2, ctx.currentTime, 0.02); };
+addEventListener("keydown", (e) => { const t = { 1: T.kauppa, 2: T.taistelu }[e.key]; if (t?.buf) t.src ? stop(t) : play(t); });
+(function loop() { Object.values(T).forEach(draw); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>

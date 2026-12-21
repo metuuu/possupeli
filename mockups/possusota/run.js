@@ -2,11 +2,12 @@
 // Tila on selaimen muistissa, joten sivun lataus tai vaihe ei kadota peliä.
 import { GEAR } from "./gear.js";
 import * as sound from "../../src/js/audio.js";
+import { loadTrack, prepareTracks } from "./musiikki.js";
 
 const KEY = "possusota.run", SEEN = "possusota.playing";
 const PAGES = { money: "possusota.html", shop: "possusota-kauppa.html", fight: "possusota-taistelu.html", over: "possusota-taistelu.html" };
 export const TURNS = 2;          // vuoroja rahakierroksella, kumpikin
-export const FIGHT_TURNS = 6;    // vuoroja taistelussa, kumpikin
+export const FIGHT_TURNS = 6;    // eriä taistelussa
 export const HEARTS = 3;
 // Palkka maksetaan rahakierroksen jälkeen, joten huonokin kierros jättää jotain ostettavaa.
 // Sydämissä jäljessä oleva puoli saa lisää.
@@ -31,7 +32,7 @@ export function load() {
 export const save = (run) => store.set(localStorage, KEY, JSON.stringify(run));
 export function newRun() {
   const team = () => [{ gear: ["broadside"] }, { gear: ["broadside"] }];
-  const run = { v: 1, phase: "money", round: 1, hearts: { me: HEARTS, ai: HEARTS }, coins: { me: 0, ai: 0 }, pigs: { me: team(), ai: team() }, money: null, offers: null, reroll: REROLL, starter: "me" };
+  const run = { v: 1, phase: "money", round: 1, hearts: { me: HEARTS, ai: HEARTS }, coins: { me: 0, ai: 0 }, pigs: { me: team(), ai: team() }, money: null, offers: null, reroll: REROLL };
   save(run); return run;
 }
 // Onko peli kesken tässä välilehdessä (aloitusnäkymää ei näytetä joka kierroksella)
@@ -41,7 +42,7 @@ export const setPlaying = () => store.set(sessionStorage, SEEN, "1");
 // Sivun peitto häivytetään, kun ensimmäinen kuva on piirretty
 export const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("veil").classList.add("off")));
 export function go(run, phase) {
-  run.phase = phase; save(run);
+  run.phase = phase; save(run); sound.fadeMusic(0.3);
   document.getElementById("veil").classList.remove("off");
   setTimeout(() => location.replace(PAGES[phase]), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 320);
 }
@@ -76,19 +77,13 @@ export function replaces(pig, id) {
 }
 export const costOf = (pig, id) => { const old = replaces(pig, id); return GEAR[id].price - (old ? refund(old) : 0); };
 // Osto: palauttaa { old, cost } tai null, jos rahat eivät riitä. Vanhasta saa puolet takaisin.
-export function buy(run, side, i, id) {
-  const pig = run.pigs[side][i], old = replaces(pig, id), cost = costOf(pig, id);
+// old = syrjäytettävä varuste; pelaaja valitsee sen itse, kun molemmat lisäosapaikat ovat täynnä
+export function buy(run, side, i, id, old = replaces(run.pigs[side][i], id)) {
+  const pig = run.pigs[side][i], cost = GEAR[id].price - (old ? refund(old) : 0);
   if (run.coins[side] < cost || pig.gear.includes(id)) return null;
-  if (old) pig.gear.splice(pig.gear.indexOf(old), 1);
-  pig.gear.push(id); run.coins[side] -= cost;
+  if (old) pig.gear[pig.gear.indexOf(old)] = id; else pig.gear.push(id);
+  run.coins[side] -= cost;
   return { old, cost };
-}
-
-// Ensimmäinen heitto on etu. Sen saa sydämissä jäljessä oleva, tasatilanteessa heikommin varustettu.
-export function whoStarts(run) {
-  const { me, ai } = run.hearts; if (me !== ai) return me < ai ? "me" : "ai";
-  const worth = (side) => run.pigs[side].flatMap((p) => p.gear).reduce((a, id) => a + GEAR[id].price, 0);
-  return worth("me") <= worth("ai") ? "me" : "ai";
 }
 
 // ---- Clauden ostokset: samat hinnat, sama arvonta ----
@@ -117,8 +112,10 @@ export function drawHearts(el, n) {
   el.innerHTML = [0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${i < n ? "on" : ""}"><path d="${HEART}"/></svg>`).join("");
 }
 // Äänet jatkuvat vaiheesta toiseen; selain voi vaatia ensin painalluksen
-export function startSound() {
-  sound.start();
+const LEVEL = { kauppa: 2, taistelu: 0.85 };
+export function startSound(track) {
+  sound.claimMusic(); sound.start();
+  loadTrack(track).then((b) => { sound.playLoop(b, LEVEL[track]); return prepareTracks(); });
   for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => sound.unlock(), { capture: true });
   const b = document.getElementById("muteBtn"); if (!b) return;
   const draw = () => { b.setAttribute("aria-pressed", sound.prefs.muted); b.setAttribute("aria-label", sound.prefs.muted ? "Palauta äänet" : "Mykistä"); };
