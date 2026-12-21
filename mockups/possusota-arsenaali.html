@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Possusota – arsenaali (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../src/css/base.css">
+<style>
+body { height: 100dvh; overflow: hidden; background: radial-gradient(ellipse 60% 70% at 52% 40%, #3b1625 0%, #1a0b12 55%, #0b0508 100%); }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#main { cursor: grab; }
+#main:active { cursor: grabbing; }
+#thumbs { pointer-events: none; z-index: 3; }
+.ui { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+.ui > * { pointer-events: auto; }
+.caps { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+
+.title { position: absolute; left: 32px; top: 24px; display: flex; align-items: center; gap: 14px; }
+.title svg { width: 40px; height: 40px; }
+.title h1 { font-size: 34px; }
+.title .caps { display: block; margin-top: 2px; }
+.back { position: absolute; right: 32px; top: 28px; text-decoration: none; }
+
+/* Luettelo vasemmalla */
+.index { position: absolute; left: 32px; top: 104px; bottom: 28px; width: 316px; display: flex; flex-direction: column; gap: 10px; }
+.index h2 { font: 700 11px var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); display: flex; justify-content: space-between; }
+.grid { display: grid; grid-template-columns: repeat(4, 70px); gap: 12px 12px; margin-bottom: 8px; }
+.tile { width: 70px; padding: 0; border: 0; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tile .well { width: 70px; height: 70px; border-radius: 14px; background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); transition: box-shadow .15s, background .15s; }
+.tile .nm { font-size: 10.5px; font-weight: 600; color: var(--mute); white-space: nowrap; max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+.tile:hover .well { box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.tile[aria-pressed="true"] .well { background: rgba(242,184,75,.08); box-shadow: inset 0 0 0 2px var(--gold); }
+.tile[aria-pressed="true"] .nm { color: var(--ink); }
+.tile.aug[aria-pressed="true"] .well { background: rgba(127,178,232,.08); box-shadow: inset 0 0 0 2px var(--blue); }
+.tile:focus-visible { outline: none; }
+.tile:focus-visible .well { box-shadow: inset 0 0 0 2px var(--ink); }
+
+/* Tiedot oikealla */
+.card { position: absolute; right: 32px; top: 100px; width: 300px; padding: 20px 22px 18px; border-radius: 20px; background: rgba(14,7,11,.62); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); display: flex; flex-direction: column; gap: 12px; }
+.card .slot { display: flex; justify-content: space-between; }
+.card .slot b { color: var(--gold); }
+.card.aug .slot b { color: var(--blue); }
+.card h3 { font: 800 36px/1 var(--display); }
+.card .note { font-size: 14px; line-height: 1.45; color: #d9c6cd; }
+.rows { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; }
+.rows dt { color: var(--mute); }
+.rows dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rows dd.hi { color: var(--gold); }
+.card.aug .rows dd.hi { color: var(--blue); }
+.sep { height: 1px; background: rgba(255,255,255,.08); }
+.poses { display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+.poses div { display: grid; grid-template-columns: 14px 1fr auto; align-items: center; gap: 8px; color: var(--mute); }
+.poses i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.25); }
+.poses .on { color: var(--ink); }
+.poses .on i { background: var(--gold); box-shadow: none; }
+.poses span:last-child { font-variant-numeric: tabular-nums; }
+.price { display: flex; align-items: center; gap: 6px; font: 800 24px/1 var(--display); color: var(--gold); }
+.price svg { width: 20px; height: 20px; }
+</style>
+</head>
+<body>
+<canvas id="main" aria-label="Valittu varuste possun päällä, vedä pyörittääksesi"></canvas>
+<div class="ui">
+  <div class="title">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 15 10 4l8 6z" fill="#E0738F"/><path d="M32 15 30 4l-8 6z" fill="#E0738F"/><circle cx="20" cy="22" r="15" fill="#F48FA8"/><circle cx="13.5" cy="18.5" r="2" fill="#2A0F17"/><circle cx="26.5" cy="18.5" r="2" fill="#2A0F17"/><ellipse cx="20" cy="27" rx="6.5" ry="4.5" fill="#E0738F"/><circle cx="17.5" cy="27" r="1.3" fill="#2A0F17"/><circle cx="22.5" cy="27" r="1.3" fill="#2A0F17"/></svg>
+    <div><h1>Arsenaali</h1><span class="caps" id="count"></span></div>
+  </div>
+  <a class="btn btn-ghost back" href="possusota-kauppa.html">Kauppa</a>
+  <nav class="index" aria-label="Varusteet">
+    <h2><span>Aseet</span></h2>
+    <div class="grid" id="weapons"></div>
+    <h2><span>Lisäosat</span><span>2 / possu</span></h2>
+    <div class="grid" id="augs"></div>
+  </nav>
+  <section class="card" id="card" aria-live="polite"></section>
+</div>
+<canvas id="thumbs" aria-hidden="true"></canvas>
+
+<script type="module">
+import * as THREE from "../src/vendor/three.module.js";
+import { makePigMesh } from "../src/js/pig-model.js";
+import { PIG, S } from "../src/js/physics.js";
+import { GEAR, makeGear, inner, spinAll, SPRING_H } from "./possusota/gear.js";
+
+const $ = (s) => document.querySelector(s);
+const D = THREE.MathUtils.degToRad;
+const COIN = '<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#f2b84b"/><circle cx="13" cy="13" r="8" fill="none" stroke="#2a0f17" stroke-opacity=".3" stroke-width="2"/></svg>';
+const POSE = [["Kyljellään", 57.5], ["Selällään", 27.1], ["Jaloillaan", 11.1], ["Kärsällään", 3.6], ["Poskellaan", 0.65]];
+const ORDER = ["Kärsä", "Selkä", "Kylki", "Sorkat", "Häntä"];
+const ids = Object.keys(GEAR);
+const weapons = ids.filter((id) => GEAR[id].kind === "ase").sort((a, b) => ORDER.indexOf(GEAR[a].slot) - ORDER.indexOf(GEAR[b].slot));
+const augs = ids.filter((id) => GEAR[id].kind === "lisä");
+const list = [...weapons, ...augs];
+$("#count").textContent = `${weapons.length} asetta · ${augs.length} lisäosaa`;
+const num = (v) => String(v).replace(".", ",");
+
+// Kiinnikkeiden liikealueet esittelyä varten (asteina). rest = piipun lepo­suunta mallissa.
+const SWEEP = {
+  gatling: { yaw: 60, pitch: [-15, 35], rate: 120, rest: -1, fan: 1.3 },
+  rifle: { yaw: 180, pitch: [-10, 20], rate: 35, rest: 1, fan: 1.7 },
+  mortar: { yaw: 180, rate: 40, rest: 1, fan: 0 },
+  flamer: { yaw: 25, pitch: [-20, 15], rate: 60, rest: 1, fan: 1.1 },
+  harpoon: { aimYaw: 15, pitch: [-15, 15], rate: 30, rest: 1, fan: 1.3 },
+};
+// Kiinteiden aseiden suuntaus: kohdat ja suunnat mallissa
+const FIXED = {
+  broadside: { play: 10, at: [[0.42, 0.02, 0.98, 1], [0.42, 0.02, -0.98, -1]] },
+  shotguns: { play: 20, at: [[-0.08, -0.03, 1.2, 1], [-0.08, -0.03, -1.2, -1]] },
+};
+
+// ---- Näyttämö ----
+const R = new THREE.WebGLRenderer({ canvas: $("#main"), antialias: true, alpha: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+scene.add(new THREE.HemisphereLight(0xffe9ef, 0x2a0b18, 0.5));
+const key = new THREE.SpotLight(0xfff1e0, 0.95, 0, 0.36, 0.7, 1);
+key.position.set(1.5, 10, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xff8fb0, 0.7); rim.position.set(-5, 3, -6); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xbcd6ff, 0.22); fill.position.set(6, 2, 5); scene.add(fill);
+const plinth = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.38, 0.22, 96), new THREE.MeshStandardMaterial({ color: 0x1f0d15, roughness: 0.85 }));
+plinth.position.y = -0.11; plinth.receiveShadow = true; scene.add(plinth);
+const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.04, 10, 128), new THREE.MeshStandardMaterial({ color: 0xe8b23a, roughness: 0.3, metalness: 0.6 }));
+ring.rotation.x = Math.PI / 2; scene.add(ring);
+const turn = new THREE.Group(); turn.rotation.y = -0.6; scene.add(turn);
+const pig = makePigMesh(); turn.add(pig.g);
+pig.g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+
+function frame() {
+  const w = innerWidth, h = innerHeight;
+  R.setSize(w, h, false); T.setSize(w, h, false);
+  cam.aspect = w / h;
+  cam.position.set(0, 3.2, 12.5); cam.lookAt(0, 0.7, 0);
+  cam.setViewOffset(w, h, -w * 0.02, h * 0.02, w, h);
+  cam.updateProjectionMatrix();
+}
+
+// Liikealue: viuhka kiinnikkeen tasossa (kääntö) ja pystytasossa (kallistus)
+const fanM = new THREE.MeshBasicMaterial({ color: 0xf2b84b, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+const fanM2 = new THREE.MeshBasicMaterial({ color: 0xf48fa8, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+const edgeM = new THREE.LineBasicMaterial({ color: 0xf2b84b, transparent: true, opacity: 0.7 });
+function fan(r, start, len, mat, flat) {
+  const g = new THREE.Group();
+  const geo = new THREE.CircleGeometry(r, 48, start, len);
+  const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; g.add(m);
+  const pts = [new THREE.Vector3()];
+  for (let i = 0; i <= 48; i++) { const a = start + (len * i) / 48; pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0)); }
+  pts.push(new THREE.Vector3());
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), edgeM); g.add(l);
+  if (flat) g.rotation.x = -Math.PI / 2;
+  return g;
+}
+
+let gear = null, sel = null, anim = null, extras = [];
+function equipSel(id) {
+  if (gear) gear.parent.remove(gear);
+  extras.forEach((e) => e.parent.remove(e)); extras = [];
+  gear = makeGear(id); inner(pig).add(gear);
+  gear.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  gear.scale.setScalar(0.01); gear.userData.pop = 0;
+  const sw = SWEEP[id];
+  anim = null;
+  if (sw) {
+    const yaw = gear.getObjectByName("yaw"), aim = gear.getObjectByName("aim");
+    anim = { sw, yaw, aim, t: 0 };
+    const at = (yaw || aim);
+    if (sw.fan) {
+      // kääntöviuhka kiinnikkeen omassa tasossa (lepo: +x tai −x)
+      const yl = D(sw.yaw ?? sw.aimYaw), c = sw.rest > 0 ? 0 : Math.PI;
+      const f1 = sw.yaw >= 180 ? fan(sw.fan, 0, Math.PI * 2, fanM, true) : fan(sw.fan, c - yl, 2 * yl, fanM, true);
+      f1.position.copy(at.position); at.parent.add(f1); extras.push(f1);
+      if (sw.pitch) {
+        const [p0, p1] = sw.pitch.map(D);
+        const f2 = sw.rest > 0 ? fan(sw.fan * 0.8, p0, p1 - p0, fanM2, false) : fan(sw.fan * 0.8, Math.PI - p1, p1 - p0, fanM2, false);
+        if (aim && yaw) { f2.position.copy(aim.position); yaw.add(f2); } else { f2.position.copy(at.position); at.parent.add(f2); }
+        extras.push(f2);
+      }
+    }
+  }
+  const fx = FIXED[id];
+  if (fx) for (const [x, y, z, s] of fx.at) {
+    const p = D(fx.play), f = fan(0.9, -s * Math.PI / 2 - p, 2 * p, fanM, true);
+    f.position.set(x, y, z); inner(pig).add(f); extras.push(f);
+  }
+  if (id === "rockets") for (const [x, z] of [[-0.22, 0.1], [0, -0.1], [0.22, 0.1]]) {
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, -1.15, z), new THREE.Vector3(x, -1.95, z)]), edgeM);
+    inner(pig).add(l); extras.push(l);
+  }
+  // vatsan alle tulevat aseet esitellään asennossa, jossa ne laukeavat: selällään
+  const belly = GEAR[id].slot === "Sorkat", springs = id === "springs";
+  pig.g.rotation.x = belly ? Math.PI : 0;
+  pig.g.position.y = belly ? PIG.h * S + 0.02 : (PIG.h + PIG.legP + 0.05 + (springs ? SPRING_H + 0.04 : 0)) * S;
+}
+
+// ---- Pienoiskuvat (yksi kangas, leikatut näkymät) ----
+const T = new THREE.WebGLRenderer({ canvas: $("#thumbs"), antialias: true, alpha: true });
+T.setPixelRatio(Math.min(devicePixelRatio, 2)); T.setScissorTest(true);
+const views = new Map();
+function makeView(el, id) {
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xfff0f3, 0x2a0b18, 0.8));
+  const d = new THREE.DirectionalLight(0xffffff, 0.9); d.position.set(3, 5, 4); sc.add(d);
+  const r = new THREE.DirectionalLight(0xff8fb0, 0.5); r.position.set(-4, 2, -4); sc.add(r);
+  const g = makeGear(id);
+  g.traverse((o) => { if (o.name === "strap") o.visible = false; });
+  g.children.filter((o) => o.name === "strap").forEach((o) => g.remove(o));
+  g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3());
+  const rad = box.getBoundingSphere(new THREE.Sphere()).radius;
+  g.position.sub(c);
+  // vatsan alle tulevat kuvataan alhaalta
+  const pivot = new THREE.Group(); pivot.add(g); pivot.rotation.set(GEAR[id].slot === "Sorkat" ? -0.55 : 0.35, -0.7, 0); sc.add(pivot);
+  const c2 = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+  const dist = (rad / Math.sin(D(15))) * 1.02;
+  c2.position.set(0, dist * 0.18, dist); c2.lookAt(0, 0, 0);
+  views.set(el, { el, sc, cam: c2, pivot });
+}
+
+// ---- Luettelo ja tiedot ----
+function tiles(arr, host) {
+  host.innerHTML = arr.map((id) => `<button class="tile${GEAR[id].kind === "lisä" ? " aug" : ""}" data-id="${id}" aria-pressed="false"><span class="well"></span><span class="nm">${GEAR[id].name}</span></button>`).join("");
+  host.querySelectorAll(".tile").forEach((b) => {
+    makeView(b.querySelector(".well"), b.dataset.id);
+    b.addEventListener("click", () => select(b.dataset.id));
+  });
+}
+tiles(weapons, $("#weapons")); tiles(augs, $("#augs"));
+
+function cardHTML(id) {
+  const it = GEAR[id], aug = it.kind === "lisä";
+  const rows = aug
+    ? [["Vaikutus", it.perk, true], ["Paikka", it.slot]]
+    : [["Vahinko", it.dmg, true], ["Kantama", num(it.range)], ["Kiinnike", it.mount], ["Kääntö", it.arc],
+       ["Kallistus", it.pitch], ["Kääntönopeus", it.turn ? `${it.turn}°/s` : "–"], ["Tuli", it.rof]];
+  const poses = aug ? "" : `<div class="sep"></div><span class="caps">Kiinnike vapaana</span><div class="poses">${POSE.map(([n, v], k) =>
+    `<div class="${it.free[k] ? "on" : ""}"><i></i><span>${n}</span><span>${num(v)} %</span></div>`).join("")}</div>`;
+  return `<div class="slot"><span class="caps">${aug ? "Lisäosa" : "Ase"}</span><span class="caps"><b>${it.slot}</b></span></div>
+    <h3>${it.name}</h3><p class="note">${it.note}</p>
+    <dl class="rows">${rows.map(([k, v, hi]) => `<dt>${k}</dt><dd${hi ? ' class="hi"' : ""}>${v}</dd>`).join("")}</dl>
+    ${poses}<div class="sep"></div><div class="price">${COIN}${it.price}</div>`;
+}
+function select(id) {
+  if (id === sel) return;
+  sel = id;
+  document.querySelectorAll(".tile").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id));
+  const c = $("#card"); c.className = "card" + (GEAR[id].kind === "lisä" ? " aug" : ""); c.innerHTML = cardHTML(id);
+  equipSel(id);
+}
+addEventListener("keydown", (e) => {
+  const k = list.indexOf(sel), step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 }[e.key];
+  if (step === undefined) return;
+  e.preventDefault();
+  const n = Math.max(0, Math.min(list.length - 1, k + step));
+  select(list[n]); document.querySelector(`.tile[data-id="${list[n]}"]`).focus();
+});
+
+// Pyöritys vetämällä
+let drag = null, yawVel = 0.22;
+$("#main").addEventListener("pointerdown", (e) => { drag = { x: e.clientX }; $("#main").setPointerCapture(e.pointerId); });
+$("#main").addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x; drag.x = e.clientX; turn.rotation.y += dx * 0.01; yawVel = dx * 0.6; });
+$("#main").addEventListener("pointerup", () => { drag = null; });
+
+// ---- Silmukka ----
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+let last = performance.now();
+function loop(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  const still = reduce.matches;
+  if (!drag && !still) { yawVel += (0.22 - yawVel) * Math.min(1, dt * 2); turn.rotation.y += yawVel * dt; }
+  if (gear?.userData.pop !== undefined) {
+    const p = (gear.userData.pop = Math.min(1, gear.userData.pop + dt * 3.2));
+    gear.scale.setScalar(Math.max(0.01, 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2));
+    if (p >= 1) delete gear.userData.pop;
+  }
+  // kiinnike käy liikealueensa läpi omalla kääntönopeudellaan
+  if (anim && !still) {
+    const { sw, yaw, aim } = anim; anim.t += dt;
+    if (sw.yaw >= 180 && yaw) yaw.rotation.y += D(sw.rate) * dt;
+    else if (sw.yaw && yaw) { const L = sw.yaw; yaw.rotation.y = D(L) * Math.sin((anim.t * sw.rate) / L); }
+    if (sw.aimYaw && aim) aim.rotation.y = D(sw.aimYaw) * Math.sin((anim.t * sw.rate) / sw.aimYaw);
+    if (sw.pitch && aim) {
+      const [p0, p1] = sw.pitch, mid = (p0 + p1) / 2, half = (p1 - p0) / 2;
+      const p = D(mid + half * Math.sin((anim.t * sw.rate * 0.7) / half + 1));
+      aim.rotation.z = sw.rest > 0 ? p : -p;
+    }
+  }
+  spinAll(scene, dt);
+  R.render(scene, cam);
+
+  const H = innerHeight;
+  T.setScissor(0, 0, innerWidth, H); T.setViewport(0, 0, innerWidth, H); T.clear();
+  for (const v of views.values()) {
+    const r = v.el.getBoundingClientRect();
+    if (!r.width) continue;
+    const on = v.el.parentElement.getAttribute("aria-pressed") === "true";
+    v.pivot.rotation.y += dt * (on ? 1.6 : 0.3) * (still ? 0 : 1);
+    v.cam.aspect = r.width / r.height; v.cam.updateProjectionMatrix();
+    T.setScissor(r.left, H - r.bottom, r.width, r.height);
+    T.setViewport(r.left, H - r.bottom, r.width, r.height);
+    T.render(v.sc, v.cam);
+  }
+  requestAnimationFrame(loop);
+}
+addEventListener("resize", frame);
+frame();
+select(new URLSearchParams(location.search).get("id") || "gatling");
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
