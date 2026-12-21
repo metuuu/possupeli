@@ -57,6 +57,8 @@ export function start() {
   ctx.resume();
 }
 const ready = () => ctx && ctx.state === "running";
+// Muille äänimoduuleille: tehosteiden väylä, tai null kun mitään ei kuuluisi.
+export const bus = () => (ready() && prefs.sfx && !prefs.muted ? { ctx, sfx, noise: noiseBuf } : null);
 
 function apply() {
   if (!ctx) return;
