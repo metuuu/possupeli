@@ -2,9 +2,9 @@
 import * as THREE from "../../src/vendor/three.module.js";
 import { makePigMesh } from "../../src/js/pig-model.js";
 import { PIG, S, TABLE_R } from "../../src/js/physics.js";
-import { equip, spinAll } from "./gear.js";
-import { load, newRun, setPlaying, sound } from "./run.js";
-import { TRACKS, loadTrack } from "./musiikki.js";
+import { equip, spinAll } from "../../src/possusota/gear.js";
+import { load, newRun, setPlaying, sound } from "../../src/possusota/run.js";
+import { TRACKS, loadTrack } from "../../src/possusota/musiikki.js";
 
 const $ = (id) => document.getElementById(id), ui = $("ui");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -163,11 +163,11 @@ addEventListener("keydown", (e) => {
 
 // ---- Peliin ----
 const saved = load(), on = saved && saved.phase !== "over";
-if (on) { $("goArena").textContent = "Jatka"; $("fresh").hidden = false; $("wArena").textContent = `Kierros ${saved.round}. Sydämet ${saved.hearts.me}–${saved.hearts.ai}.`; }
+if (on) { $("goArena").textContent = "Jatka"; $("fresh").hidden = false; }
 function play(what) {
   sound.fadeMusic(0.4); $("veil").classList.remove("off");
   if (what !== "vanilla") { if (what === "new" || !on) newRun(); setPlaying(); }
-  setTimeout(() => { location.href = what === "vanilla" ? "../src/index.html" : "possusota.html"; }, reduce ? 0 : 420);
+  setTimeout(() => { location.href = what === "vanilla" ? "../src/index.html" : "../src/possusota.html"; }, reduce ? 0 : 420);
 }
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => play(b.dataset.go)));
 addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });

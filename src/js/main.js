@@ -86,11 +86,6 @@ function throwPigs(scheme, alive, instant) {
 
 // ---- Tila ----
 let gameId = 0, G = null, starter = 0;
-// Possusodan rahakierros (begin(round)): { turns, state: { s, left, p }, onRender(G), onTurn(G), onEnd(G), onNew() }.
-// Silloin pelataan rajattu määrä vuoroja ilman sadan pisteen maalia. Tavallisessa pelissä round on null.
-let round = null;
-const goal = () => (round ? Infinity : WIN);
-const unit = () => (round ? "kolikkoa" : "pistettä"), units = () => (round ? "kolikot" : "pisteet");
 const alive = (id) => () => id === gameId && G && !G.over;
 
 // ---- HUD ----
@@ -102,17 +97,16 @@ function renderBoard() {
     el.classList.toggle("on", on);
     $("nm" + i).textContent = P[i].name;
     $("sc" + i).textContent = s;
-    $("st" + i).textContent = on ? (P[i].kind === "human" ? "Sinun vuorosi" : "Heittää") : G?.over && G.s[i] >= goal() ? "Voittaja" : "Odottaa";
+    $("st" + i).textContent = on ? (P[i].kind === "human" ? "Sinun vuorosi" : "Heittää") : G?.over && G.s[i] >= WIN ? "Voittaja" : "Odottaa";
     $("bf" + i).style.width = Math.min(s, WIN) + "%";
     const k = on ? Math.min(G.k, WIN - Math.min(s, WIN)) : 0;
     $("bp" + i).style.left = Math.min(s, WIN) + "%";
     $("bp" + i).style.width = k + "%";
   }
-  if (G) round?.onRender(G);
 }
 function renderPot(bump) {
   const me = G ? P[G.p] : P[0];
-  $("potLabel").textContent = !G || me.kind === "human" ? `Vuoron ${units()}` : me.kind === "claude" ? "Clauden vuoro" : "Botin vuoro";
+  $("potLabel").textContent = !G || me.kind === "human" ? "Vuoron pisteet" : me.kind === "claude" ? "Clauden vuoro" : "Botin vuoro";
   $("potVal").textContent = G ? G.k : 0;
   if (bump) restartAnim($("potVal"), "bump");
 }
@@ -258,9 +252,9 @@ async function resolve(r, instant) {
   if (r.bacon) {
     const lost = G.s[me] + G.k;
     G.s[me] = 0; G.k = 0;
-    if (!instant) { sound.cue("bacon"); banner("bad", "Possut koskettaa", lost ? `Kaikki ${lost} ${unit()} menetetty` : `Kaikki ${units()} menetetty`); stage.classList.add("lost"); }
+    if (!instant) { sound.cue("bacon"); banner("bad", "Possut koskettaa", lost ? `Kaikki ${lost} pistettä menetetty` : "Kaikki pisteet menetetty"); stage.classList.add("lost"); }
     render(); restartAnim($("sc" + me), "bump");
-    say(`${who.name}: possut koskettaa, kaikki ${units()} menetetty.`);
+    say(`${who.name}: possut koskettaa, kaikki pisteet menetetty.`);
     return "bacon";
   }
   const q = score(r.a, r.b);
@@ -268,12 +262,12 @@ async function resolve(r, instant) {
     const lost = G.k;
     if (!instant) {
       [r.a, r.b].forEach((x, i) => addChip(pigPoint(i, 0.9), x === "sd" ? "Täplä ylhäällä" : "Täplä alhaalla"));
-      banner("bad", "Eri kyljet", lost ? `Vuoron ${lost} ${unit()} menetetty` : "Vuoro päättyy");
+      banner("bad", "Eri kyljet", lost ? `Vuoron ${lost} pistettä menetetty` : "Vuoro päättyy");
       sound.cue("out");
       stage.classList.add("lost");
       $("pot").classList.add("lost");
     }
-    say(`${who.name}: eri kyljet${lost ? `, vuoron ${lost} ${unit()} menetetty` : ""}.`);
+    say(`${who.name}: eri kyljet${lost ? `, vuoron ${lost} pistettä menetetty` : ""}.`);
     return "out";
   }
   // Pisteet
@@ -294,7 +288,7 @@ async function resolve(r, instant) {
   G.k += q.pts;
   renderPot(false); renderBoard();
   const desc = isSide(r.a) && isSide(r.b) ? "samalla kyljellä" : r.a === r.b ? `tupla ${POSE[r.a].toLowerCase()}` : [r.a, r.b].filter((x) => !isSide(x)).map((x) => POSE[x].toLowerCase()).join(" ja ");
-  say(`${who.name}: ${desc}, ${q.pts} ${unit()}. Vuorolla ${G.k}.`);
+  say(`${who.name}: ${desc}, ${q.pts} pistettä. Vuorolla ${G.k}.`);
   return "pts";
 }
 
@@ -310,21 +304,16 @@ async function bank(instant) {
   if (k) sound.cue("bank");
   if (!instant && k) await bankFly(me, k, credit);
   credit();
-  say(`${P[me].kind === "human" ? "Pankkiin" : P[me].name + " pankkiin"} ${k} ${unit()}. Tilanne ${G.s[0]}–${G.s[1]}.`);
-  if (G.s[me] >= goal()) { await gameOver(me); return true; }
+  say(`${P[me].kind === "human" ? "Pankkiin" : P[me].name + " pankkiin"} ${k} pistettä. Tilanne ${G.s[0]}–${G.s[1]}.`);
+  if (G.s[me] >= WIN) { await gameOver(me); return true; }
   return false;
 }
 const centerOf = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
 function nextTurn() {
-  if (round) {
-    G.left[G.p]--;
-    if (!G.left[0] && !G.left[1]) { G.over = true; G.k = 0; render(); clearFx(); round.onEnd(G); return; }
-  }
   G.p = 1 - G.p; G.k = 0; G.busy = false; G.skip = false;
   sound.setTurn(P[G.p].kind === "claude");
   render();
-  round?.onTurn(G);
   startTurn(true);
 }
 function startTurn(changed) {
@@ -346,7 +335,7 @@ async function humanThrow() {
   const o = await resolve(r, false);
   if (!ok()) return;
   if (o === "bacon" || o === "out") { await wait(1500); if (ok()) nextTurn(); return; }
-  if (o === "pts" && G.s[G.p] + G.k >= goal()) { await bank(false); return; }
+  if (o === "pts" && G.s[G.p] + G.k >= WIN) { await bank(false); return; }
   G.busy = false; renderControls();
 }
 async function humanBank() {
@@ -360,7 +349,7 @@ async function humanBank() {
 // ---- Claude ja botti ----
 async function aiTurn() {
   const id = G.id, ok = alive(id), me = G.p, who = P[me];
-  const limit = who.kind === "claude" ? MODES[round ? 0 : claudeMode(G.s[me], G.s[1 - me])][0] : who.limit;
+  const limit = who.kind === "claude" ? MODES[claudeMode(G.s[me], G.s[1 - me])][0] : who.limit;
   G.busy = true; render();
   await wait(500);
   for (;;) {
@@ -373,15 +362,15 @@ async function aiTurn() {
     if (!ok()) return;
     if (o === "reroll") { if (!G.skip) await wait(700); continue; }
     if (o === "bacon" || o === "out") {
-      if (G.skip) { sound.cue(o); banner("bad", o === "bacon" ? "Possut koskettaa" : "Eri kyljet", o === "bacon" ? `${who.name} menetti kaikki ${units()}` : `${who.name} menetti vuoron ${units()}`); }
+      if (G.skip) { sound.cue(o); banner("bad", o === "bacon" ? "Possut koskettaa" : "Eri kyljet", o === "bacon" ? `${who.name} menetti kaikki pisteet` : `${who.name} menetti vuoron pisteet`); }
       await wait(1500); if (ok()) nextTurn(); return;
     }
-    if (G.k >= limit || G.s[me] + G.k >= goal()) {
+    if (G.k >= limit || G.s[me] + G.k >= WIN) {
       const skipped = G.skip, k = G.k;
       if (!skipped) await wait(500);
       if (!ok()) return;
       if (await bank(skipped)) return;
-      if (skipped) { banner("info", `${who.name} +${k}`, round ? "Kolikot pankkiin" : "Pisteet pankkiin"); await wait(1100); }
+      if (skipped) { banner("info", `${who.name} +${k}`, "Pisteet pankkiin"); await wait(1100); }
       else await wait(300);
       if (ok()) nextTurn();
       return;
@@ -395,15 +384,13 @@ function newGame() {
   for (const d of document.querySelectorAll("dialog[open]")) d.close();
   gameId++;
   G = { id: gameId, s: [0, 0], p: starter, k: 0, over: false, busy: false, skip: false };
-  if (round) { const { s, left, p } = round.state; Object.assign(G, { s: [...s], left: [...left], p }); }
   starter = 1 - starter;
   sound.setTurn(P[G.p].kind === "claude");
   clearFx(); render(); view?.color(P[G.p].scheme); view?.render();
   if (P[G.p].kind === "human") {
-    render(); const title = round ? "Sinun vuorosi" : "Sinä aloitat";
-    say(`${title}.`);
-    sound.cue("yourTurn"); banner("info", title);
-    setTimeout(() => { if ($("bannerTitle").textContent === title) $("banner").hidden = true; }, 1400);
+    render(); say("Sinä aloitat.");
+    sound.cue("yourTurn"); banner("info", "Sinä aloitat");
+    setTimeout(() => { if ($("bannerTitle").textContent === "Sinä aloitat") $("banner").hidden = true; }, 1400);
   } else aiTurn();
 }
 async function gameOver(winner) {
@@ -438,7 +425,7 @@ for (const d of document.querySelectorAll("dialog")) {
 $("menuBtn").addEventListener("click", () => $("menu").showModal());
 $("rulesBtn").addEventListener("click", () => $("rules").showModal());
 $("openRules").addEventListener("click", () => { $("menu").close(); $("rules").showModal(); });
-$("newGame").addEventListener("click", () => (round ? round.onNew() : newGame()));
+$("newGame").addEventListener("click", newGame);
 $("again").addEventListener("click", newGame);
 if (WATCH) { $("playLink").hidden = false; $("newGameTxt").textContent = "Uusi ottelu"; document.title = "Claude vs botti · Possupeli"; }
 
@@ -473,4 +460,4 @@ addEventListener("resize", () => { for (const el of [...floats.children]) el.rem
 
 // Pöytä piirretään valmiiksi aloitusnäkymän taakse; peli alkaa, kun pelaaja painaa Aloita peli (boot.js).
 view?.color(P[starter].scheme); view?.render();
-export function begin(opts = null) { round = opts; newGame(); }
+export function begin() { newGame(); }

@@ -1,8 +1,8 @@
-// Possusota-mockup: aseiden ja lisäosien 3D-mallit, jotka kiinnittyvät pelin omaan possumalliin.
+// Possusota: aseiden ja lisäosien 3D-mallit, jotka kiinnittyvät pelin omaan possumalliin.
 // Koordinaatit ovat possun mallikoordinaateissa (pig-model.js: vartalon puolikorkeus 0.81,
 // puolileveys 0.66, pää +x-suuntaan). Kiinnitä possun sisäryhmään: pig.g.children[0].
-import * as THREE from "../../src/vendor/three.module.js";
-import { PIG } from "../../src/js/physics.js";
+import * as THREE from "../vendor/three.module.js";
+import { PIG } from "../js/physics.js";
 
 const std = (color, metalness, roughness) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
 export const MAT = {
@@ -17,6 +17,7 @@ export const MAT = {
   copper: std(0xb8652d, 0.85, 0.3),
   ceramic: std(0xe9e2d2, 0, 0.35),
   leather: std(0x4a2a1c, 0, 0.8),
+  lining: Object.assign(std(0x2e2a1c, 0, 0.95), { side: THREE.BackSide }),   // kypärän sisäpinta
   glass: new THREE.MeshStandardMaterial({ color: 0x14202c, metalness: 0.3, roughness: 0.08, emissive: 0x2a6a8a, emissiveIntensity: 0.35 }),
   ledRed: new THREE.MeshStandardMaterial({ color: 0xff2a1a, emissive: 0xff2a1a, emissiveIntensity: 1.4 }),
   glowBlue: new THREE.MeshStandardMaterial({ color: 0x9fe6ff, emissive: 0x58c8ff, emissiveIntensity: 1.1 }),
@@ -107,7 +108,7 @@ function rockets() {
 // "yaw" kääntyy possun oman pystyakselin ympäri, "aim" kallistuu haarukan akselilla.
 // Rajat ovat possun koordinaateissa, joten asento kääntää ne mukanaan.
 // Lepoasennossa piiput osoittavat -x eli suoraan taaksepäin; "spin" pyörittää piippuja.
-export const GATLING = { mount: [-1.2, -0.1, 0], muzzle: -0.86, yaw: 75, pitch: [-15, 35], yawRate: 120, pitchRate: 90, range: 7.5 };
+export const GATLING = { mount: [-1.2, -0.1, 0], muzzle: -0.86, yaw: 75, pitch: [-15, 35], yawRate: 120, pitchRate: 90, range: 11 };
 function gatling() {
   const g = new THREE.Group();
   const base = new THREE.Group(); base.position.set(...GATLING.mount); base.name = "gatlingBase"; g.add(base);
@@ -140,11 +141,26 @@ function gatling() {
 }
 
 
+// Selkä: selkätykki, jokaisen possun perusase. Kiväärin torni, jossa on lyhyt ja paksu putki.
+function backgun() {
+  const g = rifle(), aim = g.getObjectByName("aim"), tube = (r0, r1, h) => new THREE.CylinderGeometry(r1, r0, h, 28).rotateZ(-Math.PI / 2);
+  aim.clear();
+  aim.add(mesh(new THREE.SphereGeometry(0.17, 24, 16), MAT.dark, -0.06, 0, 0));
+  aim.add(mesh(tube(0.165, 0.125, 0.56), MAT.steel, 0.22, 0, 0));
+  aim.add(mesh(tube(0.19, 0.19, 0.07), MAT.brass, 0.02, 0, 0));
+  aim.add(mesh(tube(0.13, 0.19, 0.16), MAT.dark, 0.56, 0, 0));
+  aim.add(mesh(new THREE.TorusGeometry(0.185, 0.026, 10, 32).rotateY(Math.PI / 2), MAT.brass, 0.64, 0, 0));
+  aim.add(mesh(cyl(0.02, 0.12, 8), MAT.brass, -0.1, 0.2, 0));
+  return g;
+}
+
+// Selkä jaetaan: aseen torni on keskellä ja gyro takana matalalla, joten piippu mahtuu kääntymään sen yli joka suuntaan.
+const TURRET = 0.15, GYRO = -0.84;
 // Selkä: pitkäpiippuinen kivääri hitaasti kääntyvässä tornissa. Lepoasennossa piippu +x.
 function rifle() {
   const g = new THREE.Group();
-  g.add(strapAt(-0.2));
-  const top = new THREE.Group(); top.position.set(-0.2, 0.8, 0); g.add(top);
+  g.add(strapAt(TURRET));
+  const top = new THREE.Group(); top.position.set(TURRET, 0.8, 0); g.add(top);
   top.add(mesh(cyl(0.3, 0.08, 32), MAT.olive, 0, 0.04, 0));
   top.add(mesh(new THREE.TorusGeometry(0.24, 0.028, 10, 40).rotateX(Math.PI / 2), MAT.brass, 0, 0.09, 0));
   const yaw = new THREE.Group(); yaw.position.y = 0.1; yaw.name = "yaw"; top.add(yaw);
@@ -271,13 +287,26 @@ function harpoon() {
   return g;
 }
 
+// Kärsä: puukko pään päälle sidottuna. Puree, kun possu syöksyy kärsä edellä.
+function blade() {
+  const g = new THREE.Group(), wood = std(0xb9783c, 0, 0.55), edge = new THREE.MeshStandardMaterial({ color: 0xe4ebef, metalness: 0.15, roughness: 0.28, emissive: 0x3c464c });
+  const strap = mesh(new THREE.TorusGeometry(0.58, 0.045, 10, 40).rotateY(Math.PI / 2), MAT.leather, 1.45, 0.124, 0); strap.name = "strap"; g.add(strap);
+  const h = new THREE.Group(); h.position.set(1.3, 0.72, 0); g.add(h);
+  const grip = mesh(new THREE.SphereGeometry(0.17, 24, 16), wood); grip.scale.set(2.5, 0.95, 0.8); h.add(grip);
+  h.add(mesh(cylX(0.14, 0.09, 24), MAT.brass, 0.4, 0, 0)); h.add(mesh(cylX(0.13, 0.08, 24, 0.11), MAT.brass, -0.4, 0, 0));
+  const s = new THREE.Shape(); s.moveTo(0, -0.15); s.lineTo(0, 0.13); s.lineTo(0.95, 0.15); s.quadraticCurveTo(1.2, 0.14, 1.42, 0.05); s.quadraticCurveTo(1.15, -0.16, 0.8, -0.17); s.closePath();
+  h.add(mesh(new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 16 }).translate(0, 0, -0.025), edge, 0.43, 0, 0));
+  return g;
+}
+
 // ---- Lisäosat ----
 
 // Kypärä: kestää rynnäkön
 function helmet() {
   const g = new THREE.Group();
-  const h = new THREE.Group(); h.position.set(1.22, PIG.hy + 0.02, 0); h.rotation.z = 0.32; g.add(h);
+  const h = new THREE.Group(); h.position.set(1.22, PIG.hy + 0.02, 0); h.rotation.z = 0.64; g.add(h);   // takakenossa, jotta silmät näkyvät
   h.add(mesh(new THREE.SphereGeometry(0.66, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.46), MAT.olive));
+  h.add(mesh(new THREE.SphereGeometry(0.625, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.46), MAT.lining)); h.children.at(-1).castShadow = false;
   h.add(mesh(new THREE.TorusGeometry(0.665, 0.045, 10, 48).rotateX(Math.PI / 2), MAT.oliveDark, 0, 0.08, 0));
   h.add(mesh(cyl(0.05, 0.05, 12), MAT.brass, 0, 0.66, 0));
   return g;
@@ -340,15 +369,15 @@ function spikes() {
     });
   }
   g.add(mesh(box(1.1, 0.04, 0.12), MAT.leather, -0.02, 0.83, 0));
-  for (const x of [-0.25, 0.2]) g.add(mesh(cone, MAT.steel, x, 0.93, 0));
+  for (const x of [-0.42, 0.62]) g.add(mesh(cone, MAT.steel, x, x > 0 ? 0.82 : 0.9, 0));   // selkäaseen tornin edessä ja takana
   return g;
 }
 
 // Gyrovakain: vauhtipyörä kardaaniripustuksessa selässä
 function gyro() {
   const g = new THREE.Group();
-  g.add(strapAt(-0.45));
-  const b = new THREE.Group(); b.position.set(-0.45, 0.8, 0); g.add(b);
+  g.add(strapAt(GYRO));
+  const b = new THREE.Group(); b.position.set(GYRO, 0.52, 0); b.scale.setScalar(0.8); g.add(b);
   b.add(mesh(cyl(0.22, 0.07, 28), MAT.olive, 0, 0.03, 0));
   for (const z of [-0.33, 0.33]) b.add(mesh(box(0.06, 0.42, 0.05), MAT.oliveDark, 0, 0.24, z));
   b.add(mesh(new THREE.TorusGeometry(0.31, 0.03, 10, 40), MAT.brass, 0, 0.4, 0));
@@ -387,6 +416,24 @@ function fins() {
   return g;
 }
 
+// Rakettimoottori: yksi suihkumoottori hännässä. NOZZLE: suuttimen paikka possun koordinaateissa.
+export const NOZZLE = [-2.42, -0.05, 0];
+function motor() {
+  const g = new THREE.Group(), e = new THREE.Group(); e.position.set(-1.2, -0.05, 0); g.add(e);
+  const lathe = (pts, m) => mesh(new THREE.LatheGeometry(pts.map(([x, r]) => new THREE.Vector2(r, x)), 40).rotateZ(-Math.PI / 2), m, 0, 0, 0);
+  const glow = new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff6a1a, emissiveIntensity: 0.9 }), [shell, paint] = [MAT.steel, MAT.red].map((m) => { const c = m.clone(); c.side = THREE.DoubleSide; return c; });
+  e.add(mesh(cylX(0.27, 0.08, 28), MAT.olive, 0.04, 0, 0)); e.add(mesh(cylX(0.13, 0.3, 20), MAT.dark, -0.1, 0, 0));
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, c = Math.cos(a) * 0.29, n = Math.sin(a) * 0.29; e.add(mesh(cylX(0.022, 0.22, 8), MAT.brass, -0.1, c * 0.85, n * 0.85)); }
+  // ilmanotto: kiiltävä huuli ja siipipyörä sen sisällä
+  e.add(mesh(new THREE.TorusGeometry(0.31, 0.05, 14, 40).rotateY(Math.PI / 2), MAT.brass, -0.22, 0, 0));
+  for (let i = 0; i < 12; i++) { const b = mesh(box(0.02, 0.17, 0.09), MAT.steel, -0.25, 0, 0), h = new THREE.Group(); b.position.y = 0.2; b.rotation.y = 0.7; b.position.x = 0; h.position.x = -0.25; h.rotation.x = (i / 12) * Math.PI * 2; h.add(b); e.add(h); }
+  // kuori, punainen raita ja kapeneva suutin, jonka sisällä hehkuu
+  e.add(lathe([[-0.22, 0.34], [-0.32, 0.385], [-0.5, 0.4], [-0.7, 0.385], [-0.86, 0.335]], paint)); e.add(mesh(cylX(0.408, 0.07, 40), MAT.oliveDark, -0.5, 0, 0)); e.add(mesh(cylX(0.345, 0.05, 36), MAT.brass, -0.86, 0, 0));
+  e.add(lathe([[-0.86, 0.32], [-1.0, 0.29], [-1.18, 0.23]], shell)); e.add(mesh(cylX(0.255, 0.02, 32), glow, -1.0, 0, 0));
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; e.add(mesh(cylX(0.014, 0.3, 6), MAT.dark, -1.02, Math.cos(a) * 0.285, Math.sin(a) * 0.285)); }
+  return g;
+}
+
 // Kuolinpanos: dynamiittinippu ja ajastin kyljessä
 function deadman() {
   const g = new THREE.Group();
@@ -401,6 +448,18 @@ function deadman() {
     const w = new THREE.CatmullRomCurve3([[0.05, 0.08, 0.15], [0.1, 0.22, 0.16 + dz], [0.06, 0.25, 0.06]].map((q) => new THREE.Vector3(...q)));
     b.add(mesh(new THREE.TubeGeometry(w, 16, 0.01, 6), c));
   }
+  return g;
+}
+
+// Torvi: messinkitorvi posken vieressä, suukappale suupielessä. "bell" paisuu puhalluksesta.
+function horn() {
+  const g = new THREE.Group(), brass = std(0xdba53f, 0.3, 0.42), inside = Object.assign(std(0x7a4c1c, 0.1, 0.7), { side: THREE.BackSide }), at = (p) => p.map((q) => new THREE.Vector3(...q));
+  g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(at([[1.86, -0.16, 0.36], [1.74, -0.2, 0.62], [1.4, -0.2, 0.82], [1.12, -0.06, 0.88], [1.06, 0.14, 0.9], [1.2, 0.3, 0.92], [1.46, 0.33, 0.93]])), 70, 0.052, 12), brass));
+  g.add(mesh(cyl(0.085, 0.07, 18, 0.06).rotateZ(-Math.PI / 2), MAT.steel, 1.87, -0.16, 0.35));
+  const bell = new THREE.Group(); bell.name = "bell"; bell.position.set(1.42, 0.325, 0.93); bell.rotation.set(0, -0.12, 0.16); g.add(bell);
+  const pts = [[0, 0.055], [0.2, 0.075], [0.4, 0.115], [0.55, 0.18], [0.65, 0.27], [0.7, 0.37]].map(([x, r]) => new THREE.Vector2(r, x)), cone = new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(24), 40).rotateZ(-Math.PI / 2), out = brass.clone(); out.side = THREE.DoubleSide;
+  bell.add(mesh(cone, out)); bell.add(mesh(cone.clone().scale(1, 0.96, 0.96).translate(0.012, 0, 0), inside)); bell.add(mesh(new THREE.TorusGeometry(0.37, 0.028, 10, 44).rotateY(Math.PI / 2), brass, 0.7, 0, 0));
+  g.add(mesh(new THREE.TorusGeometry(0.1, 0.022, 8, 20), MAT.red, 1.13, 0.1, 0.9));
   return g;
 }
 
@@ -419,39 +478,34 @@ function smoke() {
   return g;
 }
 
+// text: kortin lyhyt selitys, vain kun vaikutusta ei arvaa nimestä, kuvasta ja luvusta. guard: luku on suojaa.
+// back: laukeaa vain selällään. Luvut ja säännöt ovat saannot.js:ssä (numberOf), jotta kauppa näyttää aina saman kuin taistelu.
 export const GEAR = {
-  // Aseet. free = toimiiko kiinnike asennoissa [kyljellään, selällään, jaloillaan, kärsällään, poskellaan]
-  mortar: { make: mortar, name: "Mörssäri", slot: "Selkä", kind: "ase", price: 12, dmg: 7, range: 10, arc: "360°", free: [1, 0, 1, 1, 1],
-    mount: "Torni", turn: 40, pitch: "45…80°", rof: "2 kranaattia", note: "Ampuu kaaressa possujen yli. Minimikantama 3." },
-  rifle: { make: rifle, name: "Pitkäpiippu", slot: "Selkä", kind: "ase", price: 14, dmg: 6, range: 13, arc: "360°", free: [1, 0, 1, 1, 1],
-    mount: "Torni", turn: 35, pitch: "−10…+20°", rof: "1 laukaus", note: "Hidas torni, yksi tarkka laukaus. Laser näyttää linjan. Pääosuma ×2, läpäisee." },
-  broadside: { make: broadside, name: "Laitatykit", slot: "Kylki", kind: "ase", price: 8, dmg: 3, range: 7, arc: "±25°", free: [0, 1, 1, 1, 1],
-    mount: "Nivel", turn: 60, pitch: "±10°", rof: "2 + 2", note: "Kattaa kummankin kyljen edustan." },
-  shotguns: { make: shotguns, name: "Haulikot", slot: "Kylki", kind: "ase", price: 10, dmg: 9, range: 6.5, arc: "±40°", free: [0, 1, 1, 1, 1],
-    mount: "Nivel", turn: 60, pitch: "±10°", rof: "12 haulia", note: "Lähietäisyydeltä isku heittää kohteen asennosta." },
-  rockets: { make: rockets, name: "Rakettipesä", slot: "Sorkat", kind: "ase", price: 15, dmg: 6, range: 14, arc: "putket", free: [1, 1, 0, 0, 0],
-    mount: "Putket", turn: 200, pitch: "–", rof: "3 rakettia", note: "Lähtevät putkien suuntaan ja kaartavat kohteeseen." },
-  mines: { make: mines, name: "Miinakasetti", slot: "Sorkat", kind: "ase", price: 12, dmg: 4, range: 2, arc: "–", free: [1, 1, 1, 1, 1],
-    mount: "Levittää", turn: 0, pitch: "–", rof: "3 miinaa", note: "Leviävät laskeutuneen possun ympärille ja jäävät pöydälle. Liukuvat magneetilla lähelle tulevaa vihollista kohti." },
-  gatling: { make: gatling, name: "Pyörretykki", slot: "Häntä", kind: "ase", price: 16, dmg: 6, range: 7.5, arc: "±75°", free: [1, 1, 1, 0, 1],
-    mount: "Haarukka", turn: 120, pitch: "−15…+35°", rof: "11 / s", note: "Takaisku kääntää possua. Hajonta kasvaa kuumetessa." },
-  tesla: { make: tesla, name: "Teslakela", slot: "Häntä", kind: "ase", price: 13, dmg: 5, range: 5, arc: "360°", free: [1, 1, 1, 1, 1],
-    mount: "Ei tähtäystä", turn: 0, pitch: "–", rof: "1 purkaus", note: "Hyppää lähimpään possuun ja siitä seuraavaan. Myös omaan." },
-  flamer: { make: flamer, name: "Liekinheitin", slot: "Kärsä", kind: "ase", price: 13, dmg: 9, range: 5, arc: "±50°", free: [1, 1, 1, 0, 1],
-    mount: "Kääntyvä", turn: 60, pitch: "−20…+15°", rof: "2 s suihku", note: "Sytyttää huovan. Palava possu ottaa vahinkoa 3 s." },
-  harpoon: { make: harpoon, name: "Harppuuna", slot: "Kärsä", kind: "ase", price: 8, dmg: 8, range: 9, arc: "±45°", free: [1, 1, 1, 0, 1],
-    mount: "Kääntyvä", turn: 30, pitch: "±15°", rof: "1 harppuuna", note: "Kelaa kohteen luoksesi. Voi kaataa sen asennosta." },
+  backgun: { base: true, make: backgun, name: "Selkätykki", slot: "Selkä", kind: "ase", price: 0 },
+  mortar: { make: mortar, name: "Mörssäri", slot: "Selkä", kind: "ase", price: 12 },
+  rifle: { make: rifle, name: "Pitkäpiippu", slot: "Selkä", kind: "ase", price: 11 },
+  broadside: { make: broadside, name: "Laitatykit", slot: "Kylki", kind: "ase", price: 9 },
+  shotguns: { make: shotguns, name: "Haulikot", slot: "Kylki", kind: "ase", price: 10 },
+  rockets: { make: rockets, name: "Rakettipesä", slot: "Sorkat", kind: "ase", price: 11, back: true },
+  mines: { make: mines, name: "Miinakasetti", slot: "Sorkat", kind: "ase", price: 10 },
+  gatling: { make: gatling, name: "Pyörretykki", slot: "Häntä", kind: "ase", price: 10 },
+  tesla: { make: tesla, name: "Teslakela", slot: "Häntä", kind: "ase", price: 10 },
+  motor: { make: motor, name: "Rakettimoottori", slot: "Häntä", kind: "ase", price: 10, text: "Lentää suoraan" },
+  flamer: { make: flamer, name: "Liekinheitin", slot: "Kärsä", kind: "ase", price: 10 },
+  harpoon: { make: harpoon, name: "Harppuuna", slot: "Kärsä", kind: "ase", price: 8, text: "Vetää luokse" },
+  blade: { make: blade, name: "Kärsäpuukko", slot: "Kärsä", kind: "ase", price: 8 },
   // Lisäosat
-  helmet: { make: helmet, name: "Kypärä", slot: "Pää", kind: "lisä", price: 8, perk: "Pää −8", note: "Ottaa pääosumista yhteensä 8 vahinkoa ja lentää sitten irti. Pää on possun isoin maali." },
-  springs: { make: springs, name: "Jousisorkat", slot: "Jalat", kind: "lisä", price: 9, perk: "Tömähdys 4", note: "Laskeutuminen lähettää paineaallon: 4 vahinkoa vihollisille 2,4 säteellä. Pomppii, joten asento on arvoitus." },
-  belt: { make: leadBelt, name: "Lyijyvyö", slot: "Vyötärö", kind: "lisä", price: 8, perk: "Kunto +5", note: "Lyijyä vyötäröllä. Possu laskeutuu useammin jaloilleen, ja iskut siirtävät sitä puolet vähemmän." },
-  plates: { make: plates, name: "Panssarilevyt", slot: "Kyljet", kind: "lisä", price: 10, perk: "Kylki −2", note: "Kylkeen osuvat luodit ja haulit sekä räjähdykset tekevät 2 vähemmän. " },
-  spikes: { make: spikes, name: "Piikkivaljaat", slot: "Valjaat", kind: "lisä", price: 9, perk: "Törmäys 3", note: "Possu, johon törmätään tai joka törmää sinuun, ottaa 3 vahinkoa. Harppuuna kelaa piikkeihin asti." },
-  gyro: { make: gyro, name: "Gyrovakain", slot: "Selkä", kind: "lisä", price: 9, perk: "Kääntyy 30°", note: "Vääntää laskeutunutta possua, kun kylki- tai kärsäase jää juuri kohteen ohi. Takaisku −60 %." },
-  periscope: { make: periscope, name: "Periskooppi", slot: "Pää", kind: "lisä", price: 8, perk: "Kantama +35 %", note: "Kantaa ja tähtää pidemmälle kaikilla possun aseilla." },
-  fins: { make: fins, name: "Evät", slot: "Perä", kind: "lisä", price: 7, perk: "Tarkka heitto", note: "Ohjaa possun lennossa valittuun paikkaan ja jarruttaa kierrettä." },
-  deadman: { make: deadman, name: "Kuolinpanos", slot: "Kylki", kind: "lisä", price: 6, perk: "Räjähtää kuollessa", note: "Laukeaa 0,6 s kuoleman jälkeen. 5–10 vahinkoa kaikille 3 säteellä. Myös omille." },
-  smoke: { make: smoke, name: "Savuheitin", slot: "Hartiat", kind: "lisä", price: 8, perk: "Hajonta ×3", note: "Laukeaa kerran erässä, kun possuun lukitaan tai osutaan. Savun läpi hajonta kolminkertaistuu, lukitus hidastuu ja laser ei näe." },
+  helmet: { make: helmet, name: "Kypärä", slot: "Pää", kind: "lisä", price: 10, guard: true },
+  springs: { make: springs, name: "Jousisorkat", slot: "Jalat", kind: "lisä", price: 15, text: "Hit and run" },
+  belt: { make: leadBelt, name: "Lyijyvyö", slot: "Vyötärö", kind: "lisä", price: 8, text: "Ei kaadu" },
+  plates: { make: plates, name: "Panssarilevyt", slot: "Kyljet", kind: "lisä", price: 10, guard: true },
+  spikes: { make: spikes, name: "Piikkivaljaat", slot: "Valjaat", kind: "lisä", price: 11 },
+  gyro: { make: gyro, name: "Gyrovakain", slot: "Selkä", kind: "lisä", price: 5, text: "Ei pyöri" },
+  periscope: { make: periscope, name: "Periskooppi", slot: "Pää", kind: "lisä", price: 8, text: "Pidempi kantama" },
+  fins: { make: fins, name: "Evät", slot: "Perä", kind: "lisä", price: 5, text: "Tarkempi heitto" },
+  deadman: { make: deadman, name: "Kuolinpanos", slot: "Kylki", kind: "lisä", price: 5 },
+  smoke: { make: smoke, name: "Savuheitin", slot: "Hartiat", kind: "lisä", price: 16, text: "Torjuu 1 osuman" },
+  horn: { make: horn, name: "Torvi", slot: "Poski", kind: "lisä", price: 15, text: "Kaveri ampuu" },
 };
 
 export function makeGear(id) {

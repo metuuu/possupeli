@@ -5,37 +5,47 @@
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 const LEAD_IN = 0.02;                                      // tilaa soittajan epätarkkuudelle ennen ensimmäistä iskua
 const TAIL = 3;                                            // kaiun häntä taitetaan silmukan alkuun
+const SEAM = 0.12;                                         // liuku, kun silmukka ei ala kappaleen alusta
 
 export const TRACKS = {
   kauppa: { name: "Takahuone", bpm: 72, bars: 24, loud: 0.13, compose: kauppa,
     parts: [[0, "Tiski"], [8, "Teema"], [16, "Väliosa"]] },
+  // raha-areena: kaupan rummut, basso ja tahdit toisena sovituksena. loud on mitattu niin, että rummut soivat yhtä lujaa kuin kaupassa.
+  raha: { name: "Kolikkotango", bpm: 72, bars: 24, loud: 0.153, compose: raha, parts: [[0, "Tiski"], [8, "Teema"], [16, "Väliosa"]] },
   taistelu: { name: "Teurastuspolkka", bpm: 138, bars: 40, loud: 0.17, compose: taistelu,
     parts: [[0, "Riffi"], [8, "Polkka"], [16, "Vasket"], [24, "Suvanto"], [32, "Teurastus"]] },
+  // ottelun loppu: alku soi kerran, silmukka jatkuu tahdista from
+  voitto: { name: "Kunniakierros", bpm: 126, bars: 20, from: 4, loud: 0.15, compose: voitto, parts: [[0, "Fanfaari"], [4, "Teema"], [12, "Väliosa"]] },
+  tappio: { name: "Viimeinen siivu", bpm: 69, bars: 14, from: 2, loud: 0.13, compose: tappio, parts: [[0, "Pasuuna"], [2, "Surumarssi"], [10, "Väliosa"]] },
   // valikko: sama kappale kahtena sovituksena, jotka soivat tahdilleen yhtä aikaa. Valinta vaihtaa, kumpi kuuluu.
   vanilla: { name: "Vanilla", bpm: 100, bars: 24, loud: 0.13, compose: vanilla, parts: [[0, "Alku"], [4, "Teema"], [12, "Väliosa"], [20, "Teema"]] },
   arena: { name: "Arena", bpm: 100, bars: 24, loud: 0.15, compose: arena, parts: [[0, "Alku"], [4, "Teema"], [12, "Väliosa"], [20, "Teema"]] },
 };
 export const lengthOf = (id) => (TRACKS[id].bars * 4 * 60) / TRACKS[id].bpm;
+export const loopFrom = (id) => ((TRACKS[id].from || 0) * 4 * 60) / TRACKS[id].bpm;
 
 // Pitkä silmukka paloina, jotta peli ei nyi piirron aikana
 const rest = () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); });
 async function sweep(n, fn) { for (let i = 0; i < n; i += 1 << 17) { fn(i, Math.min(n, i + (1 << 17))); await rest(); } }
 
-export async function render(id, rate = 44100) {
-  const tr = TRACKS[id], len = Math.round(lengthOf(id) * rate);
+// tick(0..1) kertoo piirron etenemisen
+export async function render(id, rate = 44100, tick) {
+  const tr = TRACKS[id], len = Math.round(lengthOf(id) * rate), from = Math.round(loopFrom(id) * rate);
   const c = new OfflineAudioContext(2, len + TAIL * rate, rate);
   // nuotit lisätään vasta hieman ennen vuoroaan: tuhannet odottavat nuotit hidastaisivat piirron kymmenkertaiseksi
   const notes = [], play = (to) => { while (notes.length && notes[0][0] < to) notes.shift()[1](); };
   tr.compose({ ...kit(c, tr.bpm), later: (t, fn) => notes.push([t, fn]) }, 60 / tr.bpm / 4);
   notes.sort((a, b) => a[0] - b[0]);
   await rest();
-  if (c.suspend) { for (let t = 0.5; t < len / rate; t += 0.5) c.suspend(t).then(() => { play(t + 0.7); c.resume(); }); play(0.7); } else play(Infinity);
+  if (c.suspend) { for (let t = 0.5; t < len / rate; t += 0.5) c.suspend(t).then(() => { play(t + 0.7); tick?.((t * rate) / len); c.resume(); }); play(0.7); } else play(Infinity);
   const raw = await c.startRendering(), out = new AudioBuffer({ numberOfChannels: 2, length: len, sampleRate: rate });
   let sum = 0;
   for (let ch = 0; ch < 2; ch++) {
     const a = raw.getChannelData(ch), b = out.getChannelData(ch);
     b.set(a.subarray(0, len));
-    for (let i = 0; i < TAIL * rate; i++) b[i] += a[len + i];
+    // alullisen kappaleen loppu liukuu alun viimeiseen hetkeen, josta silmukka jatkuu katkeamatta
+    if (from) for (let i = 0, n = Math.round(SEAM * rate); i < n; i++) { const w = (i + 1) / n; b[len - n + i] = b[len - n + i] * (1 - w) + a[from - n + i] * w; }
+    else for (let i = 0; i < TAIL * rate; i++) b[i] += a[len + i];
     await sweep(len, (i, end) => { for (; i < end; i++) sum += b[i] * b[i]; });
   }
   // sama äänekkyys joka kerta, huiput pyöristetään
@@ -48,7 +58,7 @@ export async function render(id, rate = 44100) {
 }
 
 // ---- Varasto ----
-// Piirto kestää muutaman sekunnin, joten valmis kappale talletetaan selaimeen: rahakierros valmistelee kaupan ja taistelun musiikin.
+// Piirto kestää muutaman sekunnin, joten valmis kappale talletetaan selaimeen: valikko ja tori valmistelevat seuraavat.
 const VERSION = 1;                                         // kasvata, kun nuotit tai soittimet muuttuvat
 const ask = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function shelf(mode) {
@@ -57,23 +67,41 @@ async function shelf(mode) {
   return (await ask(r)).transaction("raidat", mode).objectStore("raidat");
 }
 const stored = async (id) => { try { const x = await ask((await shelf("readonly")).get(id)); return x?.version === VERSION ? x : null; } catch { return null; } };
-export async function loadTrack(id) {
+// Sama kappale piirretään vain kerran, vaikka sitä pyydettäisiin monesta paikasta yhtä aikaa
+const under = new Map();
+export function loadTrack(id, tick) {
+  if (!under.has(id)) under.set(id, fetchTrack(id, tick).finally(() => under.delete(id)));
+  return under.get(id);
+}
+async function fetchTrack(id, tick) {
   const x = await stored(id);
   if (x) {
     const b = new AudioBuffer({ numberOfChannels: 2, length: x.pcm[0].length, sampleRate: x.rate });
     x.pcm.forEach((p, ch) => { const d = b.getChannelData(ch); for (let i = 0; i < p.length; i++) d[i] = p[i] / 32767; });
     return b;
   }
-  const b = await render(id);
+  const b = await render(id, undefined, tick);
   const pcm = [];
   for (const ch of [0, 1]) { const d = b.getChannelData(ch), p = (pcm[ch] = new Int16Array(d.length)); await sweep(d.length, (i, end) => { for (; i < end; i++) p[i] = Math.round(d[i] * 32767); }); }
   try { await ask((await shelf("readwrite")).put({ version: VERSION, rate: b.sampleRate, pcm }, id)); } catch { /* yksityinen tila tai täysi levy: soitetaan silti */ }
   return b;
 }
-export async function prepareTracks() { for (const id of ["kauppa", "taistelu"]) if (!(await stored(id))) await loadTrack(id); }
+export async function prepareTracks() { for (const id of ["raha", "kauppa", "taistelu", "voitto", "tappio"]) if (!(await stored(id))) await loadTrack(id); }
+
+// ---- Areena ja kauppa ----
+export const PAIR = ["raha", "kauppa"], BEAT = 60 / TRACKS.kauppa.bpm, FADE = 0.9;
+// Pelin sivulla: molemmat soivat yhtä aikaa ja palautettu funktio vaihtaa, kumpi kuuluu (0 areena, 1 kauppa).
+// Ensimmäisellä kerralla soi se, joka valmistuu ensin.
+export function playPair(sound, level) {
+  const bufs = [null, null]; let on = 0, layers = null;
+  const turn = () => layers?.to(bufs[on] ? on : 1 - on, BEAT / 2, FADE);
+  PAIR.forEach((id, i) => loadTrack(id).then((b) => { bufs[i] = b; if (layers) layers.add(i, b); else layers = sound.playLayers([...bufs], level, i); turn(); }));
+  return (i) => { on = i; turn(); };
+}
 
 // ---- Soittimet ----
-function kit(c, bpm) {
+// into: toisen soittimiston lähtö, johon tämä soittaa oman loppukompressorinsa sijasta
+function kit(c, bpm, into) {
   let seed = 7;
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const sp = (a) => (rnd() * 2 - 1) * a, sr = c.sampleRate;
@@ -89,7 +117,7 @@ function kit(c, bpm) {
   const comp = c.createDynamicsCompressor();
   comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.012; comp.release.value = 0.18; comp.knee.value = 10;
   comp.connect(filt("highpass", 32, 0.7, c.destination));
-  const out = gain(0.8, comp), pump = gain(1, out);         // pump: väistää bassorumpua
+  const out = into ? gain(1, into) : gain(0.8, comp), pump = gain(1, out);         // pump: väistää bassorumpua
 
   // kaiku: vaimeneva kohina, joka tummuu loppua kohti
   function reverb(secs, dark, level) {
@@ -173,19 +201,21 @@ const THEME = [[0, 69, 2], [2, 73, 1], [3, 74, 1], [4, 76, 2], [6, 74, 2], [8, 7
   [16, 69, 2], [18, 70, 1], [19, 73, 1], [20, 74, 2], [22, 73, 1], [23, 70, 1], [24, 69, 2], [26, 65, 2], [28, 62, 3.5]];
 
 // ---- Kauppa: hidas takahuoneen groove. Kontrabasso, sähköpiano, vispilät, vibrafoni ja tremolokitara. ----
-function kauppa(k, S) {
+// leads = false: vain rummut, basso ja rahina, samat näytteelleen. Toinen sovitus voi soida niiden päällä.
+export function kauppa(k, S, leads = true) {
   const { out, pump, sp, filt, pan, gain } = k, swing = 0.17 * S;
   const at = (bar, s) => LEAD_IN + (bar * 16 + s) * S + (s % 2 ? swing : 0), e8 = (bar, i) => at(bar, 0) + i * 2 * S;
   const rev = k.reverb(2.1, 0.55, 1.5), ech = k.echo(0.75, 0.38, 0.5, out);
+  const dry = leads ? pump : gain(1), wet = leads ? rev : gain(1);
 
   const drums = gain(1.2, out), room = gain(0.16, rev); drums.connect(room);
   const bass = filt("lowpass", 1300, 0.6, gain(0.95, pump));
-  const keys = filt("lowpass", 4200, 0.5, pan(-0.22, pump)); keys.connect(gain(0.35, rev));
+  const keys = filt("lowpass", 4200, 0.5, pan(-0.22, dry)); keys.connect(gain(0.35, wet));
   // kitara: jousikaiku ja vahvistimen tremolo kuudestoistaosatrioleina
-  const gBus = gain(1, pan(0.2, pump)), trem = k.c.createOscillator(); trem.frequency.value = (72 / 60) * 4;
+  const gBus = gain(1, pan(0.2, dry)), trem = k.c.createOscillator(); trem.frequency.value = (72 / 60) * 4;
   trem.connect(gain(0.3, gBus.gain)); trem.start(0); gBus.gain.value = 0.7;
-  const amp = k.shape(1.6, filt("lowpass", 4400, 0.7, filt("peaking", 2400, 0.9, gBus, 2))); gBus.connect(gain(0.75, rev)); gBus.connect(gain(0.22, ech));
-  const vibe = pan(-0.35, pump); vibe.connect(gain(0.6, rev)); vibe.connect(gain(0.35, ech));
+  const amp = k.shape(1.6, filt("lowpass", 4400, 0.7, filt("peaking", 2400, 0.9, gBus, 2))); gBus.connect(gain(0.75, wet)); gBus.connect(gain(0.22, leads ? ech : wet));
+  const vibe = pan(-0.35, dry); vibe.connect(gain(0.6, wet)); vibe.connect(gain(0.35, leads ? ech : wet));
 
   const CH = {                                             // [basso, kvintti, johtosävel seuraavaan], sointu
     Dm9: [[38, 45], [53, 57, 60, 64]], Bb13: [[34, 41], [56, 62, 67]], A7: [[33, 40], [55, 58, 61, 64]], A7c: [[37, 40], [55, 58, 61, 64]], A7e: [[40, 33], [55, 58, 61, 64]],
@@ -246,6 +276,56 @@ function kauppa(k, S) {
   // levyn rahina
   const crack = pan(0.1, out), L = 24 * 16 * S;
   for (let t = 0; t < L; t += 0.05 + k.rnd() * 0.22) k.later(t, () => k.noise(t, 0.003, 0.012 + k.rnd() ** 4 * 0.06, crack, "bandpass", 1800 + k.rnd() * 3000, 2));
+}
+
+// ---- Raha-areena: tango kaupan rummuilla ja bassolla. Haitari, jouset, taputukset, bongot ja torvi. ----
+// Sama teema kulkee samoissa tahdeissa kuin kaupassa, joten kesken fraasin vaihdettaessa sävelmä siirtyy kitaralta haitarille.
+function raha(k, S) {
+  kauppa(k, S, false);
+  // oma soittimisto omilla satunnaisluvuilla, jotta yhteinen pohja pysyy samana
+  const a = kit(k.c, TRACKS.raha.bpm, k.out), { sp, filt, pan, gain } = a, swing = 0.17 * S;
+  const at = (bar, s) => LEAD_IN + (bar * 16 + s) * S + (s % 2 ? swing : 0);
+  const rev = a.reverb(1.7, 0.6, 1.3);
+  const hands = gain(1.25, k.out); hands.connect(gain(0.22, rev));
+  const box = filt("highpass", 170, 0.6, filt("lowpass", 4600, 0.6, gain(1.2, pan(0.14, k.pump)))); box.connect(gain(0.4, rev));
+  const str = pan(-0.3, k.pump); str.connect(gain(0.45, rev));
+  const horn = pan(-0.12, k.pump); horn.connect(gain(0.6, rev));
+  const gut = filt("lowpass", 2600, 0.6, pan(0.36, k.pump)); gut.connect(gain(0.25, rev));
+
+  const CH = { Dm9: [57, 62, 65], Dm6: [59, 62, 65], Bb13: [56, 62, 65], A7: [55, 61, 64], Gm9: [58, 62, 65], C13: [58, 62, 64], F: [57, 60, 65], Bb: [58, 62, 65], Em: [55, 58, 64] };
+  const FORM = ["Dm9", "Dm6", "Bb13", "A7", "Dm9", "Dm6", "Bb13", "A7", "Dm9", "A7", "A7", "Dm6", "Dm9", "A7", "A7", "Dm6", "Gm9", "C13", "F", "Bb", "Em", "A7", "Dm6", "A7"];   // kuten kaupassa
+
+  const clap = (t, v) => { for (const [d, x] of [[0, 0.6], [0.011, 0.75], [0.024, 1]]) a.noise(t + d, x === 1 ? 0.13 : 0.016, v * x, hands, "bandpass", 1350, 0.9); };
+  const bongo = (m, t, v) => { const f = 440 * 2 ** ((m - 69) / 12); a.tone(f * 1.25, t, 0.13, v, hands).frequency.exponentialRampToValueAtTime(f, t + 0.025); a.noise(t, 0.012, v * 0.6, hands, "bandpass", 1900, 0.8); };
+  const chop = (m, t, d, v) => a.strings(m, t, d, v, str, 0.012, 2700);
+  const mute = (m, t, v) => a.pluck(m, t, 1.4 * S, v, gut, { bright: 0.4, t60: 0.5, pick: 0.14, damp: 0.48, secs: 0.8, rel: 0.02 });
+  const acc = (m, t, d, v) => a.reeds(m, t, d, v, box, 0.5);
+  const brass = (m, t, d, v) => a.brass(m, t, d, v, horn, 1500);
+  // sävelet [kahdeksasosa, sävel, kesto]; len < 1 soittaa tangon tapaan irti
+  const sing = (bar, notes, v, fn, len = 0.86, up = 0) => { for (const [i, m, d] of notes) k.later(at(bar, 0) + i * 2 * S, () => fn(m + up, at(bar, i * 2) + 0.008 + sp(0.005), d * 2 * S * len, v * (i % 8 === 0 ? 1.1 : 1))); };
+
+  FORM.forEach((name, bar) => k.later(at(bar, 0), () => {
+    const ch = CH[name], turn = bar % 4 === 3, lead = (bar > 7 && bar < 16) || bar > 19;
+    // jouset polkevat neljää, ja joka neljäs tahti on tangon synkooppi
+    for (const [s, d, v] of turn ? [[0, 1.6, 1], [3, 2.6, 1.2], [8, 1.2, 0.8], [12, 1.2, 1]] : [[0, 1.2, 1], [4, 1, 0.75], [8, 1.2, 0.95], [12, 1, 0.75]]) ch.forEach((m) => chop(m, at(bar, s), d * S, v * (lead ? 0.032 : 0.042)));
+    // vaimennettu kitara juoksee kuudestoistaosia
+    [0, 2, 1, 2, 0, 1, 2, 1].forEach((n, i) => { const s = i * 2 + (i % 3 === 2 ? 1 : 0); mute(ch[n] - 12 + (i === 6 ? 12 : 0), at(bar, s) + sp(0.004), (i % 4 ? 0.28 : 0.4) * (lead ? 0.8 : 1)); });
+    // yleisö lyö tahtia, bongot vastaavat
+    clap(at(bar, 4), 0.85); clap(at(bar, 12), 1); if (bar % 2) clap(at(bar, 15), 0.4);
+    for (const [s, m, v] of [[2, 62, 0.1], [3, 62, 0.17], [6, 55, 0.2], [7, 62, 0.1], [10, 62, 0.13], [11, 55, 0.19], [14, 62, 0.17]]) bongo(m, at(bar, s) + sp(0.004), v);
+    if (bar % 8 === 7) [12, 13, 14, 15].forEach((s, i) => bongo(i % 2 ? 55 : 62, at(bar, s), 0.15 + i * 0.04));
+    if (turn) brass(ch[1] - 12, at(bar, 8), 7 * S, 0.075), brass(ch[2] - 12, at(bar, 8), 7 * S, 0.055);
+  }));
+
+  // haitari: ensin matala kysymys ja vastaus, sitten teema, väliosa torven kanssa ja teeman loppu
+  const ASK = [[1, 62, 0.5], [1.5, 64, 0.5], [2, 65, 1.5], [4, 64, 1], [5, 62, 2]], REPLY = [[9, 62, 0.5], [9.5, 64, 0.5], [10, 65, 1.5], [12, 62, 1], [13, 59, 2]], TURN = [[17, 62, 0.5], [17.5, 64, 0.5], [18, 65, 1.5], [20, 68, 1], [21, 65, 2], [24, 64, 2], [26, 61, 1], [27, 58, 1], [28, 57, 3]];
+  sing(0, [...ASK, ...REPLY, ...TURN], 0.085, acc);
+  sing(4, [...ASK, ...REPLY, ...TURN.slice(0, 5), [24, 64, 1], [25, 67, 1], [26, 70, 1], [27, 73, 1], [28, 76, 3]], 0.085, acc);
+  sing(8, THEME, 0.105, acc);
+  sing(12, [...THEME.slice(0, 13), [22, 76, 1], [23, 73, 1], [24, 77, 2], [26, 74, 2], [28, 69, 3.5]], 0.105, acc);
+  const MID = [[0, 69, 2], [2, 70, 1], [3, 74, 1], [4, 77, 3.5], [8, 76, 2], [10, 74, 1], [11, 72, 1], [12, 69, 3.5], [16, 67, 2], [18, 69, 1], [19, 72, 1], [20, 76, 3.5], [24, 74, 2], [26, 72, 1], [27, 69, 1], [28, 65, 3.5]];
+  sing(16, MID, 0.108, brass, 0.9, -12); sing(16, MID, 0.05, acc);
+  sing(20, [[0, 67, 2], [2, 70, 1], [3, 74, 1], [4, 76, 4], [8, 77, 1], [9, 76, 1], [10, 73, 2], [12, 70, 1], [13, 69, 1], [14, 67, 2], [16, 65, 3], [19, 64, 1], [20, 62, 4], [28, 61, 1], [29, 64, 1], [30, 67, 2]], 0.105, acc);
 }
 
 // ---- Taistelu: likainen polkkapunk. Säröbasso, kaksi säröoitaraa, haitari, vasket ja alasin. ----
@@ -442,4 +522,110 @@ function arena(k, S) {
   sing(8, THEME, 0.105, acc); sing(8, THEME.map(([i, m, d]) => [i, under[m], d]), 0.055, acc); sing(8, THEME, 0.08, brass);
   sing(12, BRIDGE_DARK, 0.125, brass); sing(12, BRIDGE_DARK, 0.03, (m, t, d, v) => k.strings(m, t, d, v, str, 0.04, 4200), 12);
   sing(20, THEME, 0.12, brass); sing(20, THEME, 0.095, acc); sing(20, THEME, 0.03, (m, t, d, v) => k.strings(m, t, d, v, str, 0.04, 4200), 12);
+}
+
+// ---- Ottelun loppu ----
+// Alku soi kerran, sitten silmukka jatkuu tahdista `from`. Alku ja silmukka päättyvät samaan sointuun, joten sauma ei kuulu.
+
+// Voitto: teema D-duurissa. Fanfaari, sitten torvisoittokunnan polkka.
+const BRIGHT = THEME.map(([i, m, d]) => [i, { 70: 71, 65: 66 }[m] || m, d]);
+function voitto(k, S) {
+  const { out, pump, sp, filt, pan, gain } = k, at = (bar, s) => LEAD_IN + (bar * 16 + s) * S;
+  const rev = k.reverb(1.9, 0.65, 1.3);
+  const drums = gain(0.95, out); drums.connect(gain(0.2, rev));
+  const horn = gain(1.2, pan(-0.15, out)); horn.connect(gain(0.65, rev));
+  const box = filt("highpass", 180, 0.6, filt("lowpass", 5600, 0.6, gain(1.2, pan(0.18, out)))); box.connect(gain(0.4, rev));
+  const tuba = filt("lowpass", 900, 0.7, gain(1.1, pump));
+  const str = pan(0.3, pump); str.connect(gain(0.7, rev));
+  const bells = pan(0.4, out); bells.connect(gain(0.6, rev));
+
+  const CH = { D: [38, 45, [62, 66, 69]], A: [33, 40, [61, 64, 67]], G: [43, 38, [62, 67, 71]], E: [40, 35, [62, 64, 68]], Bb: [34, 41, [62, 65, 70]], C: [36, 43, [60, 64, 67]] };
+  const INTRO = [["D", "D"], ["G", "A"], ["Bb", "C"], ["D", "A"]];
+  const FORM = ["D", "A", "A", "D", "D", "A", "A", "D", "G", "D", "A", "D", "G", "D", "E", "A"];
+  const kick = (t, v) => { k.kick(t, v, drums, 50, 180, 0.24); k.dip(t, 1 - 0.3 * v, 0.14); };
+  const snare = (t, v) => { k.tone(210, t, 0.09, 0.36 * v, drums); k.noise(t, 0.13, 0.5 * v, drums, "bandpass", 2500, 0.45); k.noise(t, 0.12, 0.7 * v, drums, "highpass", 5000); };
+  const crash = (t, v) => { k.noise(t, 1.9, v * 2, drums, "highpass", 5200, 0.5); k.noise(t, 0.5, v * 0.5, drums, "bandpass", 3300, 0.6); };
+  const timp = (m, t, v) => { const f = mtof(m); k.tone(f * 1.25, t, 0.7, v, drums).frequency.exponentialRampToValueAtTime(f, t + 0.05); k.noise(t, 0.04, v * 0.4, drums, "bandpass", 700, 0.7); };
+  const oom = (m, t, d, v) => { k.brass(m + 12, t, d, v * 0.5, tuba, 900); k.tone(mtof(m), t, d + 0.12, v, tuba, "triangle", 0.012); };
+  const bell = (m, t, d, v) => { const f = mtof(m + 12); for (const [r, a, l] of [[1, 1, 1.1], [2.76, 0.4, 0.4], [5.4, 0.18, 0.14]]) k.tone(f * r, t, l, v * a, bells); };
+  const brass = (m, t, d, v) => { k.brass(m, t, d, v, horn, 4200); k.brass(m - 12, t, d, v * 0.7, horn, 2200); };
+  const acc = (m, t, d, v) => k.reeds(m, t, d, v, box, 0.35);
+  const sing = (bar, notes, v, fn, up = 0) => { for (const [i, m, d] of notes) k.later(at(bar, i * 2), () => fn(m + up, at(bar, i * 2) + sp(0.004), d * 2 * S * 0.88, v)); };
+
+  // 0–3 fanfaari
+  sing(0, [[0, 62, 1.5], [1.5, 62, 0.5], [2, 66, 1], [3, 69, 1], [4, 74, 4], [8, 71, 1.5], [9.5, 71, 0.5], [10, 74, 1], [11, 79, 1], [12, 76, 2], [14, 73, 2],
+    [16, 74, 3], [19, 74, 1], [20, 76, 3], [23, 76, 1], [24, 78, 4], [28, 73, 1], [29, 76, 1], [30, 79, 2]], 0.13, brass);
+  INTRO.forEach((pair, bar) => k.later(at(bar, 0), () => {
+    pair.forEach((name, h) => {
+      const [r, , ch] = CH[name], t = at(bar, h * 8);
+      ch.forEach((m) => { k.brass(m, t, 6 * S, 0.045, horn, 2400); k.strings(m + 12, t, 7.6 * S, 0.016, str, 0.06, 3600); });
+      oom(r, t, 6 * S, 0.42); timp(r + (r < 36 ? 12 : 0), t, 0.6); kick(t, 0.7);
+    });
+    if (bar !== 1) crash(at(bar, 0), 0.24);
+    for (const [s, v] of bar === 3 ? [8, 9, 10, 11, 12, 13, 14, 15].map((s) => [s, 0.25 + (s - 8) * 0.08]) : [[4, 0.5], [6, 0.3], [7, 0.3], [12, 0.6], [14, 0.35], [15, 0.4]]) snare(at(bar, s), v);
+  }));
+
+  // 4–19 polkka: basso iskulla, sointu takapotkulla
+  FORM.forEach((name, b) => k.later(at(4 + b, 0), () => {
+    const bar = 4 + b, [r, f, ch] = CH[name];
+    for (let q = 0; q < 4; q++) {
+      const t = at(bar, q * 4), u = at(bar, q * 4 + 2);
+      oom(q % 2 ? f : r, t, 2.4 * S, 0.44); kick(t, q % 2 ? 0.6 : 0.85); snare(u, q === 3 ? 0.62 : 0.42);
+      ch.forEach((m) => k.reeds(m, u, 1.1 * S, 0.034, box, 0)); if (b >= 4) ch.forEach((m) => k.brass(m, u, 0.8 * S, 0.022, horn, 2600));
+    }
+    for (let s = 0; s < 16; s++) k.noise(at(bar, s) + sp(0.003), 0.04, s % 4 === 2 ? 0.34 : s % 2 ? 0.1 : 0.18, drums, "highpass", 7800, 0.8);
+    if (b % 4 === 0) crash(at(bar, 0), 0.2);
+    if (b >= 8) ch.forEach((m) => k.strings(m + 12, at(bar, 0), 15.4 * S, 0.014, str, 0.1, 3400));
+    if (b % 8 === 7) for (let s = 8; s < 16; s++) snare(at(bar, s), 0.2 + (s - 8) * 0.08);
+  }));
+  const under = { 69: 66, 73: 69, 74: 69, 76: 73, 71: 67, 67: 64, 66: 62, 62: 57 };
+  sing(4, BRIGHT, 0.115, acc); sing(4, BRIGHT, 0.06, brass);
+  sing(8, BRIGHT, 0.115, brass); sing(8, BRIGHT.map(([i, m, d]) => [i, under[m], d]), 0.06, (m, t, d, v) => k.brass(m, t, d, v, horn, 2800)); sing(8, BRIGHT, 0.055, bell, 12); sing(8, BRIGHT, 0.06, acc);
+  sing(12, [[0, 74, 3], [3, 71, 1], [4, 67, 2], [6, 71, 2], [8, 69, 3], [11, 66, 1], [12, 69, 4], [16, 76, 3], [19, 73, 1], [20, 69, 2], [22, 73, 2], [24, 74, 3], [27, 76, 1], [28, 78, 4],
+    [32, 79, 3], [35, 78, 1], [36, 74, 2], [38, 71, 2], [40, 78, 3], [43, 76, 1], [44, 74, 2], [46, 69, 2], [48, 71, 2], [50, 74, 2], [52, 76, 2], [54, 80, 2], [56, 81, 4], [60, 79, 1], [61, 76, 1], [62, 73, 2]], 0.12, brass);
+  sing(12, [[14, 78, 1], [15, 81, 1], [30, 81, 1], [31, 86, 1], [46, 81, 1], [47, 78, 1], [56, 81, 1], [57, 85, 1], [58, 88, 1]], 0.06, bell);
+}
+
+// Tappio: pasuuna luovuttaa, sitten haitari soittaa teeman surumarssina.
+function tappio(k, S) {
+  const { out, pump, sp, filt, pan, gain } = k, at = (bar, s) => LEAD_IN + (bar * 16 + s) * S;
+  const rev = k.reverb(2.8, 0.5, 1.6);
+  const drums = gain(0.9, out); drums.connect(gain(0.35, rev));
+  const bass = filt("lowpass", 1000, 0.6, gain(0.9, pump));
+  const box = filt("highpass", 160, 0.6, filt("lowpass", 3400, 0.6, gain(1.25, pan(0.12, out)))); box.connect(gain(0.6, rev));
+  const bone = pan(-0.2, out); bone.connect(gain(0.5, rev));
+  const str = pan(0.25, pump); str.connect(gain(0.8, rev));
+  const toll = pan(-0.35, out); toll.connect(gain(0.9, rev));
+
+  const CH = { Dm: [38, [57, 62, 65]], A: [33, [57, 61, 64]], Bb: [34, [58, 62, 65]], Gm: [43, [58, 62, 67]], Eb: [39, [58, 63, 67]] };
+  const FORM = ["Dm", "A", "A", "Dm", "Dm", "A", "Bb", "Dm", "Gm", "Dm", "Eb", "A"];
+  // sordinoitu pasuuna: wah avautuu ja sulkeutuu, viimeinen sävel valuu alas
+  const wah = (m, t, d, v, fall = 0) => {
+    const f = mtof(m), end = t + d + 0.4, g = gain(0, bone), fl = filt("bandpass", 500, 1.3, g); k.hold(g, t, 0.05, v, d, 0.08);
+    fl.frequency.setValueAtTime(420, t); fl.frequency.linearRampToValueAtTime(1250, t + Math.min(0.22, d * 0.45)); fl.frequency.linearRampToValueAtTime(480, t + d);
+    const l = k.c.createOscillator(), lg = gain(0); l.frequency.value = 5; l.connect(lg); lg.gain.setValueAtTime(0, t + 0.2); lg.gain.linearRampToValueAtTime(f * (fall ? 0.03 : 0.012), t + 0.6); l.start(t); l.stop(end);
+    for (const x of [-5, 5]) { const o = k.osc("sawtooth", f * 0.96, t, end, fl, x); o.frequency.exponentialRampToValueAtTime(f, t + 0.08); if (fall) { o.frequency.setValueAtTime(f, t + d * 0.55); o.frequency.exponentialRampToValueAtTime(f * 2 ** (-fall / 12), t + d); } lg.connect(o.frequency); }
+  };
+  const upright = (m, t, d, v) => { k.pluck(m, t, d, v, bass, { bright: 0.12, t60: 2.6, pick: 0.3, damp: 0.5, secs: 2.5, rel: 0.06 }); k.tone(mtof(m), t, d, v * 0.35, bass, "sine", 0.01); };
+  const drum = (t, v) => { k.tone(118, t, 0.5, v, drums).frequency.exponentialRampToValueAtTime(62, t + 0.07); k.noise(t, 0.05, v * 0.35, drums, "bandpass", 600, 0.6); };
+  const bell = (t, v) => { for (const [r, a, d] of [[0.5, 0.5, 3], [1, 1, 2.6], [1.19, 0.5, 1.8], [1.5, 0.35, 1.3], [2, 0.45, 1], [2.74, 0.2, 0.5]]) k.tone(mtof(62) * r, t, d, v * a, toll, "sine", 0.003); };
+  const acc = (m, t, d, v) => k.reeds(m, t, d, v, box, 0.3);
+  const sing = (bar, notes, v, fn) => { for (const [i, m, d] of notes) k.later(at(bar, i * 2), () => fn(m, at(bar, i * 2) + sp(0.012), d * 2 * S * 0.94, v)); };
+
+  // 0–1 pasuuna
+  k.later(at(0, 0), () => { [65, 64, 63].forEach((m, i) => { wah(m - 12, at(0, i * 4), 3.2 * S, 0.5); upright(m - 24, at(0, i * 4), 3 * S, 0.4); }); wah(50, at(0, 12), 11 * S, 0.55, 5); drum(at(0, 12), 0.5); });
+  k.later(at(1, 0), () => { bell(at(1, 0), 0.09); CH.A[1].forEach((m) => k.strings(m, at(1, 8), 7.6 * S, 0.016, str, 0.4, 1300)); upright(33, at(1, 8), 6 * S, 0.4); drum(at(1, 14), 0.2); drum(at(1, 15), 0.24); });
+
+  // 2–13 surumarssi
+  FORM.forEach((name, b) => k.later(at(2 + b, 0), () => {
+    const bar = 2 + b, [r, ch] = CH[name];
+    upright(r, at(bar, 0) + sp(0.008), 7 * S, 0.55); upright(r < 36 ? r + 7 : r - 5, at(bar, 8) + sp(0.008), 6 * S, 0.42);
+    ch.forEach((m) => k.strings(m, at(bar, 0), 15.6 * S, b >= 4 ? 0.02 : 0.014, str, 0.35, b >= 8 ? 1900 : 1300));
+    for (const [s, v] of [[0, 0.5], [6, 0.16], [7, 0.2], [8, 0.34], [14, 0.16], [15, 0.2]]) drum(at(bar, s) + sp(0.004), v);
+    if (b % 4 === 0) bell(at(bar, 0), 0.075);
+  }));
+  sing(2, THEME, 0.13, acc);
+  sing(6, [...THEME.slice(0, 9), [16, 70, 3], [19, 69, 1], [20, 65, 2], [22, 67, 2], [24, 65, 2], [26, 64, 2], [28, 62, 3.5]], 0.115, acc);
+  sing(6, [[6, 57, 2], [12, 55, 4], [20, 58, 4], [28, 57, 4]], 0.3, wah);
+  sing(10, [[0, 70, 3], [3, 69, 1], [4, 67, 4], [8, 69, 3], [11, 67, 1], [12, 65, 4], [16, 67, 3], [19, 65, 1], [20, 63, 4], [24, 64, 2], [26, 61, 2], [28, 57, 3.5]], 0.125, acc);
 }

@@ -1,10 +1,11 @@
 // Aseiden, osumien ja possujen äänet. Kaikki syntetisoidaan, kuten pelin muutkin äänet (src/js/audio.js).
 // Kertaäänet: fx.play(nimi, panorointi −1..1, voima k, x). Jatkuvat: fx.loop(nimi, taso 0..1, x, panorointi) joka askeleella.
-import { bus } from "../../src/js/audio.js";
+import { bus } from "../js/audio.js";
+import { gore as setting } from "./asetukset.js";
 
 const R = (a, b) => a + Math.random() * (b - a), near = (v, a = 0.08) => v * R(1 - a, 1 + a);
 // lyhin väli saman äänen toistoille, s: sarjatuli ja haulit eivät puuroudu
-const GAP = { flesh: 0.045, ping: 0.05, dirt: 0.05, casing: 0.04, shell: 0.05, clank: 0.06, plate: 0.06, boom: 0.09, gore: 0.15, thud: 0.1, lock: 0.12, zap: 0.05, mineArm: 0.08 };
+const GAP = { flesh: 0.045, ping: 0.05, dirt: 0.05, casing: 0.04, shell: 0.05, clank: 0.06, plate: 0.06, boom: 0.09, gore: 0.15, thud: 0.1, lock: 0.12, zap: 0.05, mineDrop: 0.07, mineArm: 0.6 };
 
 // Yksi sarja yhtä äänikontekstia kohden (peli tai testin offline-konteksti)
 export function kit({ ctx, sfx, noise }) {
@@ -45,7 +46,7 @@ export function kit({ ctx, sfx, noise }) {
   }
   const ring = (o, f, parts, t, peak) => parts.forEach(([r, a, d]) => osc(o, "sine", f * r, f * r, t, d, peak * a));
   const click = (o, t, f, peak, d = 0.018) => hiss(o, "bandpass", f, f, 1.6, t, d, peak);
-  const squelch = (o, t, k) => { hiss(o, "bandpass", R(350, 550), R(1100, 1700), 4, t, R(0.05, 0.09), 0.9 * k, 0.006); hiss(o, "bandpass", R(900, 1300), R(260, 400), 5, t + 0.05, R(0.05, 0.1), 0.7 * k, 0.004); };
+  const squelch = (o, t, k) => { if (!setting.on) return; hiss(o, "bandpass", R(350, 550), R(1100, 1700), 4, t, R(0.05, 0.09), 0.9 * k, 0.006); hiss(o, "bandpass", R(900, 1300), R(260, 400), 5, t + 0.05, R(0.05, 0.1), 0.7 * k, 0.004); };
 
   // Possun ääni: karhea lähde kolmen formantin läpi. d kesto, f sävelkorkeus, bend = [alku, huippu, loppu]
   function voice(o, t, d, f, bend, peak, rough) {
@@ -118,15 +119,26 @@ export function kit({ ctx, sfx, noise }) {
       osc(o, "sine", 95, 40, t, 0.16, 0.7);
     },
     // ---- miinat ----
-    mineDrop(t, p) { const o = chan(p, 1.5, 0.15); click(o, t, 1500, 0.7, 0.03); ring(o, near(560), [[1, 1, 0.09], [2.3, 0.5, 0.05]], t, 0.25); },
-    mineArm(t, p) { const o = chan(p, 0.55, 0.1); osc(o, "square", 1980, 1980, t, 0.045, 0.3); osc(o, "square", 2640, 2640, t + 0.08, 0.06, 0.3); },
-    mineTrip(t, p) { const o = chan(p, 1.3, 0.1); click(o, t, 2400, 0.8, 0.02); osc(o, "square", 3150, 3150, t + 0.015, 0.1, 0.25); },
+    // miinat: pehmeä tömähdys maahan, yksi matala naksahdus koko joukolle ja lyhyt jousen loksahdus. Ei piippauksia.
+    mineDrop(t, p) { const o = chan(p, 0.8, 0.08); osc(o, "sine", near(150), 62, t, 0.07, 0.8); hiss(o, "lowpass", near(700), 220, 0.7, t, 0.04, 0.5); },
+    mineArm(t, p) { const o = chan(p, 0.5, 0.06); click(o, t, 900, 0.5, 0.016); osc(o, "sine", 300, 240, t, 0.04, 0.3); },
+    mineTrip(t, p) { const o = chan(p, 0.9, 0.06); click(o, t, 1150, 0.7, 0.016); osc(o, "triangle", 520, 360, t, 0.04, 0.35); },
     // ---- mekaniikka ----
     lock(t, p) { const o = chan(p, 1.1, 0.08); click(o, t, 2100, 0.6, 0.014); click(o, t + 0.05, 1450, 0.7, 0.02); },
     ratchet(t, p) { const o = chan(p, 1.1, 0.08); click(o, t, near(2500, 0.15), 0.8, 0.012); osc(o, "triangle", near(820), 500, t, 0.02, 0.35); },
+    spring(t, p) { const o = chan(p, 0.9, 0.1); osc(o, "triangle", near(130), 430, t, 0.15, 0.7, 0.006); osc(o, "sine", near(265), 840, t + 0.015, 0.17, 0.3, 0.006); },
     casing(t, p) { const o = chan(p, 0.38, 0.1); ring(o, R(3900, 5400), [[1, 1, 0.09], [1.63, 0.6, 0.06]], t, 0.4); },
     shell(t, p) { const o = chan(p, 0.55, 0.1); ring(o, R(1500, 1900), [[1, 1, 0.05], [2.2, 0.5, 0.04]], t, 0.4); click(o, t, 2600, 0.4, 0.01); },
     smoke(t, p) { const o = chan(p, 0.4, 0.3); for (const d of [0, 0.06]) { osc(o, "sine", 260, 80, t + d, 0.08, 0.7); click(o, t + d, 1200, 0.5, 0.03); } hiss(o, "highpass", 1900, 3800, 0.6, t + 0.05, 1.5, 0.2, 0.08); },
+    // torvi: kaksi messinkistä säveltä, lyhyt ja pitkä. Kirkkaus aukeaa puhalluksen mukana. x = sävelkorkeus
+    horn(t, p, k, x = 1) {
+      const o = chan(p, 0.8, 0.4); for (const [s, d, f] of [[0, 0.1, 392], [0.14, 0.42, 523]]) {
+        const at = t + s, b = ctx.createBiquadFilter(), g = ctx.createGain(); b.type = "lowpass"; b.Q.value = 1.2; b.frequency.setValueAtTime(500, at); b.frequency.linearRampToValueAtTime(3400, at + 0.05); b.frequency.linearRampToValueAtTime(1700, at + d + 0.1);
+        g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.42, at + 0.022); g.gain.setValueAtTime(0.36, at + d); g.gain.exponentialRampToValueAtTime(0.0001, at + d + 0.1); b.connect(g); g.connect(o);
+        for (const c of [-5, 5]) { const w = ctx.createOscillator(); w.type = "sawtooth"; w.detune.value = c; w.frequency.setValueAtTime(f * x * 0.94, at); w.frequency.exponentialRampToValueAtTime(f * x, at + 0.03); w.connect(b); w.start(at); w.stop(at + d + 0.13); }
+        hiss(o, "bandpass", 1800, 1200, 0.8, at, 0.04, 0.2);
+      }
+    },
     // ---- osumat ----
     ping(t, p) { const o = chan(p, 1.6, 0.3); ring(o, near(1650, 0.15), [[1, 1, 0.22], [2.76, 0.5, 0.12], [5.4, 0.25, 0.06]], t, 0.22); click(o, t, 3500, 0.6, 0.012); if (Math.random() < 0.6) osc(o, "sine", R(2600, 3600), R(700, 1100), t + 0.01, R(0.2, 0.32), 0.12); },
     dirt(t, p) { const o = chan(p, 1.7, 0.1); hiss(o, "lowpass", near(1400), 260, 0.8, t, 0.06, 0.9); click(o, t, 900, 0.4, 0.015); },

@@ -1,0 +1,7 @@
+/* MOCKUP: vihollisen varustepaikat kuvaketta painamalla, sama ulkoasu kuin kaupan varustepaikoilla */
+#foes .pig, .port[data-side="ai"] { cursor: pointer; pointer-events: auto; }
+#foes .pig:hover, #foes .pig.open { opacity: 1; }
+.foe { position: fixed; z-index: 5; width: 184px; padding: 9px; border-radius: 18px; background: rgba(24, 9, 14, .92); opacity: 0; pointer-events: none; transition: opacity .12s; } .foe.on { opacity: 1; }
+.foe ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; } .foe li { display: flex; align-items: center; gap: 10px; --a: 242, 184, 75; } .foe li.aug { --a: 127, 178, 232; } .foe li:not(.aug) + .aug { margin-top: 7px; }
+.foe canvas { width: 42px; height: 42px; flex: none; border-radius: 11px; background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .1); } .foe .aug canvas { border-radius: 50%; } .foe .full canvas { background: rgba(var(--a), .07); box-shadow: inset 0 0 0 1.5px rgba(var(--a), .45); }
+.foe span { display: grid; gap: 3px; } .foe i { font: 700 11px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); } .foe b { font: 800 15px/1 var(--display); white-space: nowrap; } .foe li:not(.full) i { opacity: .55; }

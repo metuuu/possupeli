@@ -7,12 +7,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../src/css/base.css">
 <style>
-body { min-height: 100dvh; margin: 0; background: #0b0508; display: grid; grid-template-rows: repeat(4, minmax(210px, 1fr)); padding-bottom: 72px; }
+body { min-height: 100dvh; margin: 0; background: #0b0508; display: grid; grid-auto-rows: minmax(210px, 1fr); padding-bottom: 72px; }
 .track { --k: 0; position: relative; display: flex; flex-direction: column; justify-content: center; gap: clamp(18px, 4vh, 36px); padding: 28px clamp(20px, 6vw, 88px); overflow: hidden; isolation: isolate; }
 .track::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: calc(.32 + var(--k) * .68); transition: opacity .5s; }
 #kauppa { --c: var(--gold); }
 #kauppa::before { background: radial-gradient(ellipse 60% 110% at 24% 0%, #5a3318 0%, #2a1312 48%, #0f0709 100%); }
 #taistelu { --c: #ef4a3c; }
+#voitto { --c: #ffd24a; }
+#voitto::before { background: radial-gradient(ellipse 60% 110% at 50% 0%, #7a5a12 0%, #33230d 48%, #100a06 100%); }
+#tappio { --c: #8fa6c8; }
+#tappio::before { background: radial-gradient(ellipse 70% 120% at 50% 100%, #26344d 0%, #131a29 48%, #08090f 100%); }
 #vanilla { --c: var(--pink); }
 #vanilla::before { background: radial-gradient(ellipse 60% 110% at 24% 0%, #6b2a3e 0%, #33131f 48%, #12070c 100%); }
 #arena { --c: #ff5a48; }
@@ -44,12 +48,16 @@ h1 { margin: 0; font: 800 clamp(34px, 5vw, 60px)/1 var(--display); }
 <body>
 <section class="track" id="kauppa"></section>
 <section class="track" id="taistelu"></section>
+<section class="track" id="voitto"></section>
+<section class="track" id="tappio"></section>
 <section class="track" id="vanilla"></section>
 <section class="track" id="arena"></section>
 <label class="vol" aria-label="Voimakkuus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><input type="range" id="vol" min="0" max="1" step="0.01" value="0.7"></label>
 <script type="module">
-import { TRACKS, render, lengthOf } from "./possusota/musiikki.js";
-const WHERE = { kauppa: "Kauppa", taistelu: "Taistelu", vanilla: "Valikko", arena: "Valikko" }, FADE = 0.35;
+import { TRACKS, render, lengthOf, loopFrom } from "../src/possusota/musiikki.js";
+import { LEVEL } from "../src/possusota/run.js";
+const WHERE = { kauppa: "Kauppa", taistelu: "Taistelu", voitto: "Voitto", tappio: "Tappio", vanilla: "Valikko", arena: "Valikko" }, FADE = 0.35;
+const level = (id) => (LEVEL[id] ?? 0.7) / LEVEL.taistelu;   // samat voimakkuussuhteet kuin pelissä; valikko 0.7
 const $ = (id) => document.getElementById(id), mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 let ctx, master, on = null;
 const T = {};
@@ -67,11 +75,11 @@ function stop(t, keep) {
 function play(t, from = t.pos) {
   audio(); if (on && on !== t) stop(on, 0); else if (t.src) stop(t);
   t.gain = ctx.createGain(); t.gain.connect(master); const n = ctx.currentTime;
-  t.gain.gain.setValueAtTime(from ? 0 : 1, n); t.gain.gain.setTargetAtTime(1, n, 0.02);
-  t.src = ctx.createBufferSource(); t.src.buffer = t.buf; t.src.loop = true; t.src.connect(t.gain); t.src.start(n, from); t.t0 = n - from;
+  t.gain.gain.setValueAtTime(from ? 0 : level(t.id), n); t.gain.gain.setTargetAtTime(level(t.id), n, 0.02);
+  t.src = ctx.createBufferSource(); t.src.buffer = t.buf; t.src.loop = true; t.src.loopStart = t.from; t.src.loopEnd = t.len; t.src.connect(t.gain); t.src.start(n, from); t.t0 = n - from;
   t.el.classList.add("on"); t.btn.setAttribute("aria-pressed", "true"); on = t;
 }
-const where = (t) => (t.src ? (ctx.currentTime - t.t0) % t.len : t.pos);
+const where = (t) => { if (!t.src) return t.pos; const s = ctx.currentTime - t.t0; return s < t.len ? s : t.from + ((s - t.from) % (t.len - t.from)); };
 
 function draw(t) {
   const c = t.cv, dpr = Math.min(2, devicePixelRatio), w = c.clientWidth, h = c.clientHeight, p = where(t) / t.len;
@@ -92,7 +100,7 @@ function draw(t) {
 }
 
 for (const id of Object.keys(WHERE)) { const tr = TRACKS[id];
-  const el = $(id), t = (T[id] = { id, tr, el, len: lengthOf(id), pos: 0 });
+  const el = $(id), t = (T[id] = { id, tr, el, len: lengthOf(id), from: loopFrom(id), pos: 0 });
   el.innerHTML = `<div class="head"><button class="play" type="button" disabled aria-pressed="false" aria-label="${tr.name}"><svg class="a" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg><svg class="b" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
     <div><div class="where">${WHERE[id]}</div><h1>${tr.name}</h1></div><div class="time"></div></div>
     <div><div class="wave"><canvas></canvas></div><div class="parts">${tr.parts.map(([b, n]) => `<span style="left:${(b / tr.bars) * 100}%">${n}</span>`).join("")}</div></div>`;
@@ -103,7 +111,7 @@ for (const id of Object.keys(WHERE)) { const tr = TRACKS[id];
   render(id).then((b) => { t.buf = b; t.bars = null; t.btn.disabled = false; draw(t); });
 }
 $("vol").oninput = (e) => { if (master) master.gain.setTargetAtTime(e.target.value ** 2, ctx.currentTime, 0.02); };
-addEventListener("keydown", (e) => { const t = { 1: T.kauppa, 2: T.taistelu }[e.key]; if (t?.buf) t.src ? stop(t) : play(t); });
+addEventListener("keydown", (e) => { const t = Object.values(T)[e.key - 1]; if (t?.buf) t.src ? stop(t) : play(t); });
 (function loop() { Object.values(T).forEach(draw); requestAnimationFrame(loop); })();
 </script>
 </body>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Possusota – ottelun tulos (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../src/css/base.css">
+<link rel="stylesheet" href="../src/possusota/run.css">
+<link rel="stylesheet" href="../src/possusota/tulos.css">
+<style>
+body { height: 100dvh; overflow: hidden; background: var(--bg-deep); }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+/* ---- Mockupin omat ohjaimet ---- */
+.mock { position: fixed; left: 20px; top: 20px; z-index: 3; background: var(--glass); }
+.mock button { height: 40px; }
+.mute { position: fixed; right: 20px; top: 20px; z-index: 3; }
+.pick { position: fixed; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 6px; background: rgba(10,5,8,.72); transition: opacity .3s; }
+.pick.off { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+.pick button { border: 0; background: none; padding: 4px 24px; border-radius: 16px; font: 800 clamp(48px, 11vh, 96px)/1.05 var(--display); opacity: .85; transition: opacity .15s, transform .15s; }
+.pick button:hover { opacity: 1; transform: scale(1.04); }
+.pick button:nth-child(1) { color: #ffd45c; } .pick button:nth-child(2) { color: #b9c9e2; } .pick button:nth-child(3) { color: #dccdd2; }
+.pick.wait button { cursor: progress; }
+.veil { z-index: 2; }
+
+@media (max-width: 820px) {
+  .mock { left: 12px; top: 12px; } .mute { right: 12px; top: 12px; } .mock button { padding: 0 11px; font-size: 14px; }
+}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<main class="res" id="res" data-r="me" aria-live="polite">
+  <h1></h1>
+</main>
+<div class="veil" id="veil"></div>
+<div class="seg mock" id="mock" role="radiogroup" aria-label="Tulos"><button role="radio" data-r="me">Voitto</button><button role="radio" data-r="ai">Tappio</button><button role="radio" data-r="draw">Tasapeli</button></div>
+<button class="mute" id="muteBtn" type="button" aria-label="Mykistä" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+<div class="pick wait" id="pick"><button type="button" data-r="me">Voitto</button><button type="button" data-r="ai">Tappio</button><button type="button" data-r="draw">Tasapeli</button></div>
+<script type="module" src="possusota/tulos.js"></script>
+</body>
+</html>

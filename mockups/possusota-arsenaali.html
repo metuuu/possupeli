@@ -66,7 +66,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 15 10 4l8 6z" fill="#E0738F"/><path d="M32 15 30 4l-8 6z" fill="#E0738F"/><circle cx="20" cy="22" r="15" fill="#F48FA8"/><circle cx="13.5" cy="18.5" r="2" fill="#2A0F17"/><circle cx="26.5" cy="18.5" r="2" fill="#2A0F17"/><ellipse cx="20" cy="27" rx="6.5" ry="4.5" fill="#E0738F"/><circle cx="17.5" cy="27" r="1.3" fill="#2A0F17"/><circle cx="22.5" cy="27" r="1.3" fill="#2A0F17"/></svg>
     <div><h1>Arsenaali</h1><span class="caps" id="count"></span></div>
   </div>
-  <a class="btn btn-ghost back" href="possusota-kauppa.html">Kauppa</a>
+  <a class="btn btn-ghost back" href="../src/possusota.html">Kauppa</a>
   <nav class="index" aria-label="Varusteet">
     <h2><span>Aseet</span></h2>
     <div class="grid" id="weapons"></div>
@@ -81,7 +81,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 import * as THREE from "../src/vendor/three.module.js";
 import { makePigMesh } from "../src/js/pig-model.js";
 import { PIG, S } from "../src/js/physics.js";
-import { GEAR, makeGear, inner, spinAll, SPRING_H } from "./possusota/gear.js";
+import { GEAR, makeGear, inner, spinAll, SPRING_H } from "../src/possusota/gear.js";
+import { ARMS, numberOf } from "../src/possusota/saannot.js";
 
 const $ = (s) => document.querySelector(s);
 const D = THREE.MathUtils.degToRad;
@@ -231,16 +232,11 @@ tiles(weapons, $("#weapons")); tiles(augs, $("#augs"));
 
 function cardHTML(id) {
   const it = GEAR[id], aug = it.kind === "lisä";
-  const rows = aug
-    ? [["Vaikutus", it.perk, true], ["Paikka", it.slot]]
-    : [["Vahinko", it.dmg, true], ["Kantama", num(it.range)], ["Kiinnike", it.mount], ["Kääntö", it.arc],
-       ["Kallistus", it.pitch], ["Kääntönopeus", it.turn ? `${it.turn}°/s` : "–"], ["Tuli", it.rof]];
-  const poses = aug ? "" : `<div class="sep"></div><span class="caps">Kiinnike vapaana</span><div class="poses">${POSE.map(([n, v], k) =>
-    `<div class="${it.free[k] ? "on" : ""}"><i></i><span>${n}</span><span>${num(v)} %</span></div>`).join("")}</div>`;
+  const n = numberOf(id), rows = [[it.guard ? "Suoja" : "Vahinko", n || "–", true], ["Kantama", ARMS[id]?.r ? num(ARMS[id].r) : "–"], ["Vaikutus", it.text || "–"]];
   return `<div class="slot"><span class="caps">${aug ? "Lisäosa" : "Ase"}</span><span class="caps"><b>${it.slot}</b></span></div>
-    <h3>${it.name}</h3><p class="note">${it.note}</p>
+    <h3>${it.name}</h3>
     <dl class="rows">${rows.map(([k, v, hi]) => `<dt>${k}</dt><dd${hi ? ' class="hi"' : ""}>${v}</dd>`).join("")}</dl>
-    ${poses}<div class="sep"></div><div class="price">${COIN}${it.price}</div>`;
+    <div class="sep"></div><div class="price">${COIN}${it.price}</div>`;
 }
 function select(id) {
   if (id === sel) return;

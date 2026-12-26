@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Possusota – taistelun ideat (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../src/css/base.css">
+<style>
+body { height: 100dvh; overflow: hidden; background: #1a0b12; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; transition: opacity .22s; }
+#view.dip { opacity: 0; }
+.ui { position: fixed; inset: 0; pointer-events: none; }
+.ui > * { pointer-events: auto; }
+.box { background: rgba(20, 10, 14, .84); border-radius: 18px; }
+.idea { position: absolute; left: 32px; top: 28px; width: min(400px, calc(100vw - 130px)); padding: 16px 20px 17px; pointer-events: none; }
+.idea h1 { font-size: 32px; }
+.idea p { margin: 6px 0 0; font-size: 16px; line-height: 1.45; color: #f0dde4; text-wrap: pretty; }
+.mute { position: absolute; right: 32px; top: 28px; width: 48px; height: 48px; border: 0; border-radius: 14px; display: grid; place-items: center; }
+.mute svg { width: 22px; height: 22px; } .mute .off, .mute[aria-pressed="true"] .on { display: none; } .mute[aria-pressed="true"] .off { display: block; }
+.low { position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 12px; justify-items: center; width: max-content; max-width: calc(100vw - 20px); pointer-events: none; }
+.low > * { pointer-events: auto; }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 7px; }
+.tabs button { height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: none; font-weight: 700; font-size: 15.5px; white-space: nowrap; }
+.tabs button:hover { background: rgba(255,255,255,.07); }
+.tabs button[aria-selected="true"] { background: var(--gold); color: var(--gold-ink); }
+.moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 7px; }
+.moves button { padding: 10px 16px 11px; border: 0; border-radius: 12px; background: rgba(255,255,255,.07); text-align: left; line-height: 1.25; }
+.moves button:hover, .moves button.on { background: rgba(255,255,255,.17); }
+.moves b { display: block; font-size: 15.5px; } .moves span { font-size: 13.5px; color: #e6cdd6; white-space: nowrap; }
+.moves[data-busy] { opacity: 0; pointer-events: none; } .moves { transition: opacity .2s; }
+.guns { grid-template-columns: 1fr 1fr; justify-self: start; } .guns.off { opacity: 0; visibility: hidden; }
+.hint { padding: 10px 18px; border-radius: 999px; background: rgba(20, 10, 14, .84); font-weight: 600; font-size: 15.5px; pointer-events: none; transition: opacity .2s; }
+.hint:empty { opacity: 0; }
+.timer { pointer-events: none; position: absolute; right: clamp(24px, 7vw, 120px); top: max(min(142px, 19vh), 50% - 270px); width: 76px; height: max(62vh, min(540px, 100vh - 230px)); max-height: 540px; display: grid; grid-template-rows: 36px 1fr; justify-items: center; gap: 26px; padding: 16px 0 32px; opacity: 0; transition: opacity .18s; }
+.timer.on { opacity: 1; } .timer svg { display: none; width: 36px; height: 36px; color: var(--gold); } .timer[data-kind="len"] .len, .timer[data-kind="dir"] .dir, .timer[data-kind="spin"] .spin { display: block; }
+.timer .rail { position: relative; width: 22px; border-radius: 11px; background: linear-gradient(#c8413a, #e49a3a 30%, #e9cf5c 50%, #e49a3a 70%, #c8413a); }
+.timer .zone { position: absolute; left: 0; right: 0; background: #4fb466; } .timer .mid { position: absolute; background: #fff; left: -5px; right: -5px; height: 3px; top: calc(50% - 1.5px); }
+.timer .ball { position: absolute; left: 50%; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #2a0f17; }
+.timer.good .ball { background: #7fe08f; animation: pop .3s ease-out; } .timer.bad .ball { background: #ff6a58; } .timer.bad { animation: shake .3s linear; }
+@keyframes pop { 40% { transform: scale(1.7); } } @keyframes shake { 20%, 60% { margin-right: -7px; } 40%, 80% { margin-right: 7px; } }
+.moves button[aria-pressed="true"] { background: var(--gold); color: var(--gold-ink); } .moves button[aria-pressed="true"] span { color: inherit; }
+@media (max-width: 760px) {
+  .timer { right: 10px; top: 150px; width: 64px; height: min(440px, 100vh - 400px); }
+  .idea { left: 10px; top: 10px; width: calc(100vw - 78px); padding: 11px 15px 13px; } .idea h1 { font-size: 24px; } .idea p { font-size: 14.5px; margin-top: 3px; }
+  .mute { right: 10px; top: 10px; } .low { bottom: calc(10px + env(safe-area-inset-bottom)); gap: 8px; width: calc(100vw - 20px); }
+  .tabs { width: 100%; gap: 2px; padding: 5px; } .tabs button { padding: 0 2px; font-size: 13.5px; }
+  .moves { grid-template-columns: 1fr 1fr; width: 100%; } .hint { font-size: 14.5px; }
+}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Taistelun idea"></canvas>
+<div class="ui">
+  <section class="idea box" aria-live="polite"><h1 id="name"></h1><p id="pitch"></p></section>
+  <button class="mute box" id="mute" aria-pressed="false" aria-label="Mykistä">
+    <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+    <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+  </button>
+  <div class="timer box" id="timer" data-kind="len"><div><svg class="len" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5"/></svg><svg class="dir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg><svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v6h-6"/><path d="M19.5 10A8 8 0 1 0 20 14"/></svg></div><div class="rail"><i class="zone" id="zone"></i><i class="mid"></i><i class="ball" id="ball"></i></div></div>
+  <div class="low">
+    <div class="hint" id="hint"></div>
+    <div class="moves guns box" id="guns" role="group" aria-label="Ase" hidden></div>
+    <div class="moves box" id="moves" role="group" aria-label="Asento" hidden></div>
+    <div class="tabs box" id="tabs" role="tablist" aria-label="Ideat"></div>
+  </div>
+</div>
+<script type="module" src="./possusota/ideat.js"></script>
+</body>
+</html>

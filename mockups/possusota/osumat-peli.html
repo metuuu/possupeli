@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="fi"><head><meta charset="utf-8"><title>Possusota (mockup)</title></head><body style="background:#0e070b">
+<script>
+// Pelin oma sivu sellaisenaan. Vain merkit vaihdetaan mockupin versioon ja vihollisen kortti lisätään.
+(async () => {
+  const src = new URL("../../src/", location.href), here = new URL("./", location.href), arena = new URLSearchParams(location.search).has("areena"), html = await (await fetch(new URL(arena ? "possusota.html" : "possusota-taistelu.html", src))).text();
+  const map = { imports: { [new URL("possusota/merkit.js", src)]: new URL("merkit.js", here).href } };
+  document.open(); document.write(html.replace("<head>", `<head><base href="${src}"><script type="importmap">${JSON.stringify(map)}<\/script><link rel="stylesheet" href="${new URL("vihukortti.css", here)}"><script type="module" src="${new URL("vihukortti.js", here)}"><\/script>`)); document.close();
+})();
+</script>
+</body></html>

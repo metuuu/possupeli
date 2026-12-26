@@ -267,24 +267,38 @@ export function setTurn(isClaude, instant = false) {
 }
 // Valmiiksi piirretty silmukka vuororaitojen tilalle. claimMusic ennen start-kutsua: vuororaidat eivät ehdi alkaa.
 export function claimMusic() { ownMusic = false; stopMusic(); }
-export const playLoop = (buffer, level = 1) => playLayers([buffer], level);
+// from: kohta (s), josta silmukka jatkuu, kun kappaleella on kerran soiva alku
+export const playLoop = (buffer, level = 1, from = 0) => playLayers([buffer], level, 0, from);
 // Yhtä pitkät silmukat soivat tahdilleen yhtä aikaa, ja yksi niistä kuuluu. to(i, ruutu) vaihtaa seuraavalla ruudulla (s).
-export function playLayers(buffers, level = 1, on = 0) {
+// Puskuri voi olla vielä null: add(i, b) liittää sen myöhemmin samaan kohtaan kappaletta.
+export function playLayers(buffers, level = 1, on = 0, from = 0) {
   if (!ctx) return null;
   loop?.forEach((s) => s.stop());
   const t0 = ctx.currentTime, gains = buffers.map(() => ctx.createGain());
-  loop = buffers.map((b, i) => {
-    const s = ctx.createBufferSource(), g = gains[i];
-    g.gain.value = 0; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(i === on ? level : 0, t0 + 0.02); g.connect(mus);
-    s.buffer = b; s.loop = true; s.connect(g); s.start(t0); return s;
-  });
+  const mine = loop = [];
+  const run = (b, i, t) => {
+    const s = ctx.createBufferSource(), at = t - t0, d = b.duration;
+    s.buffer = b; s.loop = true; s.loopStart = from; s.loopEnd = d; s.connect(gains[i]); s.out = gains[i].gain;
+    s.start(t, at < d ? at : from + ((at - d) % (d - from))); mine.push(s);
+  };
+  gains.forEach((g, i) => { g.gain.value = 0; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(i === on ? level : 0, t0 + 0.02); g.connect(mus); });
+  buffers.forEach((b, i) => { if (b) run(b, i, t0); });
   return {
+    add(i, b) { if (loop === mine) run(b, i, ctx.currentTime + 0.05); },
     time: () => ctx.currentTime - t0,
-    to(i, grid) {
+    to(i, grid, fade = 0) { // fade > 0: ristiliuku sekunteina, muuten leikkaus tahtiin
       const now = ctx.currentTime, t = t0 + Math.ceil((now - t0 + 0.01) / grid) * grid;
-      gains.forEach((g, j) => { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.setTargetAtTime(j === i ? level : 0, t, j === i ? 0.012 : 0.035); });
+      gains.forEach((g, j) => { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.setTargetAtTime(j === i ? level : 0, t, fade ? fade / 3 : j === i ? 0.012 : 0.035); });
     },
   };
+}
+// Vuororaidat takaisin: sivun oma silmukka häipyy niiden alta
+export function releaseMusic(secs = 0.9) {
+  const old = loop; ownMusic = true; musicK = 1; loop = null;
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  old?.forEach((s) => { s.out.cancelScheduledValues(t); s.out.setValueAtTime(s.out.value, t); s.out.setTargetAtTime(0, t, secs / 3); s.stop(t + secs * 2); });
+  if (prefs.music) startMusic();
 }
 // Musiikki häipyy pois: sivu vaihtuu tai ottelu päättyi
 export function fadeMusic(secs) {
@@ -292,6 +306,13 @@ export function fadeMusic(secs) {
   if (!ctx) return;
   const t = ctx.currentTime, g = mus.gain;
   g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(0, t, secs / 3);
+}
+// Häivytyksen jälkeen: seuraava kappale samalla sivulla kuuluu taas täydellä tasolla
+export function raiseMusic() {
+  musicK = 1;
+  if (!ctx) return;
+  const t = ctx.currentTime, g = mus.gain;
+  g.cancelScheduledValues(t); g.setValueAtTime(prefs.music ? MUSIC : 0, t);
 }
 // Musiikki hiljenee, kun possut ovat ilmassa, jotta osumat kuuluvat.
 export function duck(on, to = 0.4) {

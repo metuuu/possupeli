@@ -28,9 +28,9 @@ for (const f of listFiles(dist, (p) => /\.(html|txt|xml)$/.test(p)))
 // Cache busting: add ?v=<version+time> to the local CSS/JS references in every HTML page
 const stamp = `${pkg.version}-${Date.now().toString(36)}`;
 for (const page of listFiles(dist, (p) => p.endsWith(".html")))
-  writeFileSync(page, readFileSync(page, "utf8").replace(/(href|src)="((?:css|js)\/[^"?]+)"/g, `$1="$2?v=${stamp}"`));
+  writeFileSync(page, readFileSync(page, "utf8").replace(/(href|src)="((?:css|js|possusota)\/[^"?]+)"/g, `$1="$2?v=${stamp}"`));
 // ...and to the relative ES module imports, so a redeploy never mixes old and new modules
-for (const f of listFiles(join(dist, "js"), (p) => p.endsWith(".js")))
+for (const f of ["js", "possusota"].flatMap((d) => listFiles(join(dist, d), (p) => p.endsWith(".js"))))
   writeFileSync(f, readFileSync(f, "utf8").replace(/(from\s+["'])(\.{1,2}\/[^"'?]+\.js)(["'])/g, `$1$2?v=${stamp}$3`));
 
 const files = listFiles(dist, (p) => !/(^|[\\/])\.DS_Store$/.test(p));

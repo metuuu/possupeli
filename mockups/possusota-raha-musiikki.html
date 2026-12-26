@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Possusota – areenan ja kaupan musiikki (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../src/css/base.css">
+<style>
+body { height: 100dvh; margin: 0; overflow: hidden; background: #0b0508; display: grid; grid-template-rows: 1fr auto 1fr; --pad: clamp(20px, 6vw, 88px); }
+/* Paikka: koko puolisko on nappi. --k on sen todellinen voimakkuus juuri nyt. */
+.place { --k: 0; position: relative; isolation: isolate; min-height: 0; border: 0; padding: clamp(16px, 4vh, 40px) var(--pad); background: none; color: var(--ink); font: inherit; text-align: left; display: flex; flex-direction: column; gap: 12px; cursor: pointer; overflow: hidden; }
+.place::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: calc(.22 + var(--k) * .78); }
+#raha { --c: #ffd24a; } #raha::before { background: radial-gradient(ellipse 60% 120% at 70% 0%, #7d4d10 0%, #35180f 50%, #10070a 100%); }
+#kauppa { --c: #ff9db5; flex-direction: column-reverse; } #kauppa::before { background: radial-gradient(ellipse 60% 120% at 24% 100%, #6b2a3e 0%, #33131f 50%, #12070c 100%); }
+.place h2 { margin: 0; font: 800 clamp(34px, 5vw, 60px)/1 var(--display); opacity: calc(.45 + var(--k) * .55); }
+.place canvas { flex: 1; min-height: 0; width: 100%; opacity: calc(.25 + var(--k) * .75); }
+.place:focus-visible { outline: 3px solid var(--c); outline-offset: -6px; }
+@media (hover: hover) { .place:hover h2 { opacity: 1; } }
+/* Yhteinen pohja: soi aina */
+.base { position: relative; display: grid; grid-template-columns: 1fr; padding: 14px var(--pad); background: #1c0d13; }
+.play { position: absolute; left: calc(var(--pad) / 2 - 24px); top: 50%; translate: 0 -50%; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #1c0d13; display: grid; place-items: center; }
+.play svg { width: 22px; height: 22px; } .play .b, .on .play .a { display: none; } .on .play .b { display: block; }
+.play:disabled { opacity: .25; }
+#seek { height: 56px; width: 100%; cursor: pointer; touch-action: manipulation; }
+.parts { position: relative; height: 16px; margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--mute); }
+.parts span { position: absolute; } .parts .now { color: var(--ink); }
+@media (max-width: 820px) { .base { padding-left: 76px; } .play { left: 16px; } }
+</style>
+</head>
+<body>
+<button class="place" id="raha" aria-pressed="false" disabled><h2>Areena</h2><canvas aria-hidden="true"></canvas></button>
+<div class="base" id="base">
+  <button class="play" id="play" aria-label="Soita" disabled><svg class="a" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg><svg class="b" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
+  <canvas id="seek" aria-label="Rummut ja basso"></canvas>
+  <div class="parts" id="parts" aria-hidden="true"></div>
+</div>
+<button class="place" id="kauppa" aria-pressed="false" disabled><h2>Kauppa</h2><canvas aria-hidden="true"></canvas></button>
+<script type="module">
+import { TRACKS, PAIR, BEAT, FADE, kauppa, loadTrack, render, lengthOf } from "../src/possusota/musiikki.js";
+TRACKS.pohja = { ...TRACKS.kauppa, loud: 0.1, compose: (k, S) => kauppa(k, S, false) };   // pelkkä yhteinen osuus kuvaa varten
+const $ = (id) => document.getElementById(id), places = [$("raha"), $("kauppa")], LEN = lengthOf("kauppa"), LEVEL = 0.8;
+let ctx, master, gains, srcs = null, t0 = 0, pos = 0, on = 0, bufs = [null, null], waves = null;
+
+const now = () => (srcs ? (ctx.currentTime - t0) % LEN : pos);
+function start(from) {
+  if (!ctx) { ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = LEVEL; master.connect(ctx.destination); gains = PAIR.map((_, i) => { const g = ctx.createGain(); g.gain.value = +(i === on); g.connect(master); return g; }); }
+  ctx.resume(); halt(); const t = ctx.currentTime + 0.03;
+  srcs = bufs.map((b, i) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(gains[i]); s.start(t, from); return s; });
+  t0 = t - from; $("base").classList.add("on"); $("play").setAttribute("aria-label", "Tauko");
+}
+function halt() { if (!srcs) return; pos = now(); srcs.forEach((s) => s.stop()); srcs = null; $("base").classList.remove("on"); $("play").setAttribute("aria-label", "Soita"); }
+// Sama ristiliuku kuin pelin playLayers: tasot ovat yhteensä aina 1, joten yhteiset rummut eivät notkahda
+function to(i) {
+  on = i; places.forEach((p, j) => p.setAttribute("aria-pressed", j === i)); if (!srcs) { gains?.forEach((g, j) => { g.gain.cancelScheduledValues(0); g.gain.value = +(j === i); }); return start(pos); }
+  const n = ctx.currentTime, grid = BEAT / 2, t = t0 + Math.ceil((n - t0 + 0.01) / grid) * grid;
+  gains.forEach((g, j) => { g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.setTargetAtTime(+(j === i), t, FADE / 3); });
+}
+
+// ---- Kuva: ylhäällä ja alhaalla vain se, mikä vaihtuu, keskellä yhteinen pohja ----
+const N = 240;
+function power(b) { const d = b.getChannelData(0), e = b.getChannelData(1), k = d.length / N; return Array.from({ length: N }, (_, i) => { let s = 0, n = 0; for (let j = (i * k) | 0; j < (((i + 1) * k) | 0); j += 3, n++) s += d[j] * d[j] + e[j] * e[j]; return s / n; }); }
+function paint(c, w, color, p, side) {
+  const dpr = Math.min(2, devicePixelRatio), W = c.clientWidth, H = c.clientHeight; if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  const g = c.getContext("2d"), n = Math.min(N, Math.floor(W / 5)), step = W / n; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.fillStyle = color;
+  for (let i = 0; i < n; i++) { const h = Math.max(3, (w ? w[Math.floor((i / n) * N)] : 0) * H), y = side ? (side > 0 ? 0 : H - h) : (H - h) / 2; g.globalAlpha = i / n < p ? 1 : 0.32; g.beginPath(); g.roundRect(i * step, y, step * 0.6, h, 1.5); g.fill(); }
+}
+$("parts").innerHTML = TRACKS.kauppa.parts.map(([b, n]) => `<span style="left:${(b / TRACKS.kauppa.bars) * 100}%">${n}</span>`).join("");
+const spans = [...$("parts").children];
+(function loop() {
+  const p = now() / LEN, bar = p * TRACKS.kauppa.bars;
+  places.forEach((el, i) => { el.style.setProperty("--k", (gains && srcs ? gains[i].gain.value : 0).toFixed(3)); paint(el.querySelector("canvas"), waves?.[i], i ? "#ff9db5" : "#ffd24a", p, i ? 1 : -1); });
+  paint($("seek"), waves?.[2], "#fff4ec", p, 0); spans.forEach((s, i) => s.classList.toggle("now", bar >= TRACKS.kauppa.parts[i][0] && bar < (TRACKS.kauppa.parts[i + 1]?.[0] ?? 99)));
+  requestAnimationFrame(loop);
+})();
+
+places.forEach((p, i) => p.addEventListener("click", () => to(i)));
+$("play").onclick = () => (srcs ? halt() : to(on));
+$("seek").onclick = (e) => { if (!bufs[1]) return; const r = e.currentTarget.getBoundingClientRect(); start(Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width)) * LEN); to(on); };
+addEventListener("keydown", (e) => { if (!bufs[1] || e.repeat) return; if (e.code === "Space") { e.preventDefault(); $("play").click(); } else if (e.key === "ArrowUp") to(0); else if (e.key === "ArrowDown") to(1); });
+
+bufs = await Promise.all(PAIR.map((id) => loadTrack(id)));
+[...places, $("play")].forEach((b) => (b.disabled = false));
+const [a, s, b] = [...bufs, await render("pohja", 22050)].map(power), sum = (x) => x.reduce((m, v) => m + v, 0);
+// pohjan osuus kummassakin: hiljaisimmat kohdat ovat pelkkää pohjaa
+const less = (x) => { const k = Math.min(...x.map((v, i) => v / b[i])); return x.map((v, i) => Math.sqrt(Math.max(0, v - b[i] * k))); }, la = less(a), ls = less(s), top = Math.max(...la, ...ls), tb = Math.sqrt(Math.max(...b));
+waves = [la.map((v) => v / top), ls.map((v) => v / top), b.map((v) => Math.sqrt(v) / tb)];
+window.__pari = { get srcs() { return srcs; }, get gains() { return gains.map((g) => g.gain.value); }, bufs, to, start, now, get ctx() { return ctx; }, get master() { return master; } };   // testejä varten
+</script>
+</body>
+</html>

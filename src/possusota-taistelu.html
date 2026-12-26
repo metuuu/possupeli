@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Possusota – taistelu</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Signika:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="possusota/run.css">
+<link rel="stylesheet" href="possusota/tulos.css">
+<link rel="stylesheet" href="possusota/vinkit.css">
+<style>
+body { height: 100dvh; overflow: hidden; background: #1a0b12; user-select: none; -webkit-user-select: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#hps { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.hp { position: absolute; left: calc(var(--k, 1) * -26px); top: -4px; width: calc(var(--k, 1) * 52px); height: 8px; display: flex; border-radius: 4px; background: rgba(20, 8, 12, .72); box-shadow: 0 0 0 2px rgba(20, 8, 12, .72); overflow: hidden; }
+.hp b { background: #ff9db4; } .hp.ai b { background: #86bbf2; } .hp s { background: #fff; } .hp u { background: #8b8f7a; }   /* vihreänharmaa: kypärän kestämä osuus */
+.dmg { position: absolute; transform: translate(-50%, -50%); font: 800 30px var(--display); color: #fff; text-shadow: 0 2px 0 #5c0f1c, 0 0 10px rgba(60, 0, 10, .7); animation: up .9s ease-out both; }
+@keyframes up { 0% { opacity: 0; margin-top: 12px; scale: .6; } 18% { opacity: 1; scale: 1.15; } 100% { opacity: 0; margin-top: -46px; } }
+
+/* Asennot: kuva omasta possusta tekemässä sitä, mitä se tekee */
+.acts { display: flex; flex-wrap: wrap; gap: 10px; min-width: min(calc(var(--n, 4) * 110px - 10px), calc(100vw - 260px)); transition: opacity .2s, translate .25s; }
+.acts button { position: relative; width: 100px; height: 72px; padding: 0; border: 0; border-radius: 18px; background: rgba(30, 13, 20, .78); transition: transform .14s, background .14s; }
+.acts img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.acts button:hover { background: rgba(62, 30, 42, .9); }
+.acts button[aria-checked="true"] { background: linear-gradient(#a8243f, #7c1730); box-shadow: inset 0 0 0 3px var(--gold); }
+.acts button:active { transform: scale(.95); }
+body:not([data-phase="aim"]) .acts { opacity: 0; translate: 0 30px; pointer-events: none; }
+/* vedon voi aloittaa myös nappien vierestä */
+@media (pointer: coarse) { .bar, .foes { pointer-events: none; } .bar button, .foes button { pointer-events: auto; } body:not([data-phase="aim"]) .acts button { pointer-events: none; } }
+
+/* Joukkueet: kuva omine varusteineen, aina samassa paikassa. Kädessä oleva on kultainen, heitetty himmeä. */
+.pig { position: relative; display: block; overflow: hidden; width: 88px; height: 88px; padding: 0; border: 0; border-radius: 20px; background: rgba(30, 13, 20, .78); transition: transform .14s, background .14s, opacity .2s; } .pig img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; pointer-events: none; }
+.pig.on::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--gold); } .pig.ai.on::after { box-shadow: inset 0 0 0 3px #bcdcff; }   /* kehys kuvan päällä */
+.pig .hp { left: 14px; right: 14px; top: auto; bottom: 9px; width: auto; }
+button.pig:not(:disabled):hover { background: rgba(62, 30, 42, .92); } button.pig:not(:disabled):active { transform: scale(.95); }
+.pig.on { background: linear-gradient(#a8243f, #7c1730); } .pig.ai.on { background: linear-gradient(#2d5f94, #1c3f66); } .pig.used { opacity: .28; } .pig.used .hp { visibility: hidden; } button.pig.ai:not(.on):hover { background: rgba(38, 50, 78, .92); } .pig.ai:hover, .pig.ai.open { opacity: 1; }
+.bar { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: flex-end; gap: 34px; } .team, .foes { display: flex; gap: 10px; } .foes { position: fixed; right: 84px; top: 14px; } .foes .pig { width: 66px; height: 60px; border-radius: 15px; } .foes .pig .hp { left: 10px; right: 10px; bottom: 7px; height: 6px; }
+
+/* Palkki on paikallaan koko vuoron, ja vihreän koko kertoo asennon vaikeuden */
+.timer { position: fixed; right: clamp(24px, 5vw, 92px); top: 50%; translate: 0 -50%; width: 30px; height: min(440px, 56vh); opacity: 0; pointer-events: none; transition: opacity .2s, scale .2s; }
+.timer.on { opacity: .82; } .timer.run, .timer.good, .timer.bad { opacity: 1; scale: 1.12; }
+.rail { position: absolute; inset: 0; border-radius: 15px; box-shadow: 0 0 0 5px rgba(24, 9, 14, .82); }
+.zone { position: absolute; left: 0; right: 0; background: #45bd63; box-shadow: 0 0 0 2px #dcffe2; border-radius: 3px; transition: top .18s, bottom .18s; }
+.ball { position: absolute; left: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #2a0f17; }
+.timer.good .ball { animation: pop .3s ease-out; background: #8df09f; } .timer.bad { animation: shake .3s linear; }
+@keyframes pop { 40% { transform: scale(1.8); } } @keyframes shake { 20%, 60% { margin-right: -8px; } 40%, 80% { margin-right: 8px; } }
+.undo { display: none; position: fixed; right: calc(clamp(24px, 5vw, 92px) - 9px); top: calc(50% + min(220px, 28vh) + 40px); z-index: 3; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: rgba(24, 9, 14, .82); color: #fff; place-items: center; } .undo svg { width: 24px; height: 24px; } .undo:hover { background: #7c1730; } [data-phase="bar"] .undo { display: grid; }
+.go { display: none; position: fixed; right: 14px; bottom: calc(104px + env(safe-area-inset-bottom)); width: 72px; height: 72px; border: 0; border-radius: 50%; background: var(--gold); color: var(--gold-ink); place-items: center; box-shadow: 0 6px 18px rgba(30, 8, 12, .5); } .go svg { width: 38px; height: 38px; }
+.touch[data-phase="aim"] .go { display: grid; }
+@media (max-width: 1040px) { .go { bottom: calc(182px + env(safe-area-inset-bottom)); } }
+.end { position: fixed; inset: 0; display: grid; place-items: center; font: 800 clamp(64px, 14vw, 150px) var(--display); color: #fff; text-shadow: 0 6px 0 #6b1226, 0 14px 50px rgba(40, 0, 8, .8); opacity: 0; pointer-events: none; transition: opacity .3s; } [data-phase="end"] .end { opacity: 1; }
+
+.mute { position: fixed; right: 20px; top: 20px; }
+@media (max-width: 760px) {
+  .bar { flex-direction: column; align-items: flex-start; gap: 10px; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); transform: none; } .acts { gap: 6px; min-width: 0; } .pig { width: 78px; height: 74px; } .foes { top: 66px; right: 12px; } .acts button { width: min(68px, calc((100vw - 48px) / 5)); height: 64px; border-radius: 14px; }
+  .go { bottom: calc(13px + var(--rows, 1) * 70px + env(safe-area-inset-bottom)); }
+  .timer { right: 20px; top: 44%; height: 44vh; } .undo { right: 11px; top: calc(44% + 22vh + 36px); } .mute { right: 10px; top: 10px; } .hp { width: calc(var(--k, 1) * 44px); left: calc(var(--k, 1) * -22px); }
+}
+[hidden] { display: none !important; }
+/* ottelun lopussa näkyvät vain loppunäkymä ja mykistys */
+.over :is(#hps, .timer, .undo, .foes, .gearlist, .bar, .go, .end) { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .dmg, .timer.good .ball, .timer.bad { animation-duration: .01s; } .dmg { animation: none; } }
+</style>
+</head>
+<body>
+<div class="veil" id="veil"></div>
+<canvas id="view" aria-label="Areena"></canvas>
+<div id="hps" aria-hidden="true"></div>
+<div class="timer" id="timer" aria-hidden="true"><i class="rail" id="rail"></i><i class="zone" id="zone"></i><i class="ball" id="ball"></i></div>
+<button class="undo" id="undo" aria-label="Peru heitto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+<div class="foes" id="foes" role="group" aria-label="Vihollisen possut"></div>
+<div class="bar"><div class="team" id="team" role="group" aria-label="Omat possut"></div><div class="acts" id="acts" role="radiogroup" aria-label="Laskeutumisasento"></div></div>
+<button class="go" id="go" aria-label="Heitä"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20C5 9 11 5 19 8"/><path d="m14.5 3.5 5 4.6-5.6 4.2"/></svg></button>
+<div class="end" id="end" role="status"></div>
+<button class="mute" id="muteBtn" aria-label="Mykistä" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="off" d="M16 9l5 6M21 9l-5 6"/></svg></button>
+<section class="res" id="result" aria-live="polite" hidden><h1></h1></section>
+<script type="module" src="possusota/taistelu.js"></script>
+</body>
+</html>

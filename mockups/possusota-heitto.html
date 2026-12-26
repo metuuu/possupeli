@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Possusota – heitto (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../src/css/base.css">
+<style>
+body { height: 100dvh; overflow: hidden; background: #1a0b12; user-select: none; -webkit-user-select: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+#view.idle { cursor: default; }
+.ui { position: fixed; inset: 0; pointer-events: none; } .ui > * { pointer-events: auto; }
+.box { background: rgba(20, 10, 14, .84); border-radius: 18px; }
+
+/* Vuoro ja possu */
+.pig { position: absolute; left: 24px; top: 20px; padding: 14px 18px 12px; }
+.pig h1 { font-size: 30px; } .pig.ai h1 { color: var(--blue); } .pig.me h1 { color: var(--pink); }
+.order { display: flex; gap: 6px; margin-bottom: 10px; } .order i { width: 26px; height: 6px; border-radius: 3px; background: var(--pink); opacity: .28; } .order i.ai { background: var(--blue); } .order i.now, .order i.done { opacity: 1; } .order i.done { opacity: .6; }
+
+/* Asento, kääntö ja heitto */
+.throw { position: absolute; left: 24px; bottom: 24px; width: 292px; padding: 14px; display: grid; gap: 10px; }
+.styles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.styles button { padding: 9px 10px 10px; border: 0; border-radius: 12px; background: rgba(255,255,255,.06); text-align: left; font-size: 14.5px; font-weight: 700; line-height: 1.2; }
+.styles button:hover { background: rgba(255,255,255,.1); }
+.styles .z { position: relative; margin-top: 8px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.14); } .styles .z i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: #7fd18a; }
+.styles button[aria-checked="true"] { background: var(--gold); color: var(--gold-ink); } .styles button[aria-checked="true"] .z { background: rgba(42,15,23,.22); } .styles button[aria-checked="true"] .z i { background: #1f6a35; }
+.act { display: grid; grid-template-columns: 52px 1fr 52px; gap: 6px; } .act .btn { height: 52px; padding: 0 10px; border-radius: 13px; } .act .turn { border: 0; border-radius: 13px; background: rgba(255,255,255,.08); display: grid; place-items: center; } .act .turn:hover { background: rgba(255,255,255,.14); } .act svg { width: 24px; height: 24px; }
+
+body:not(.touch) .act { display: none; } /* hiirellä napsautus heittää ja rulla kääntää */
+
+/* Palkki: aina samassa paikassa oikealla, vain merkki vaihtuu */
+.bar { position: absolute; right: clamp(24px, 7vw, 120px); top: 50%; width: 76px; height: min(500px, 62vh); transform: translateY(-50%); display: grid; grid-template-rows: 36px 1fr; justify-items: center; gap: 26px; padding: 16px 0 32px; opacity: 0; transition: opacity .18s; pointer-events: none !important; }
+.bar.on { opacity: 1; } .bar svg { display: none; width: 36px; height: 36px; color: var(--gold); } .bar[data-kind="len"] .len, .bar[data-kind="dir"] .dir, .bar[data-kind="spin"] .spin { display: block; }
+.bar .rail { position: relative; width: 22px; border-radius: 11px; background: linear-gradient(#c8413a, #e49a3a 30%, #e9cf5c 50%, #e49a3a 70%, #c8413a); }
+.bar .zone { position: absolute; left: 0; right: 0; background: #4fb466; } .bar .mid { position: absolute; background: #fff; left: -5px; right: -5px; height: 3px; top: calc(50% - 1.5px); }
+.bar .ball { position: absolute; left: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #2a0f17, 0 3px 10px rgba(0,0,0,.6); }
+.bar.good .ball { background: #7fe08f; animation: pop .3s ease-out; } .bar.bad .ball { background: #ff6a58; } .bar.bad { animation: shake .3s linear; }
+@keyframes pop { 40% { transform: scale(1.7); } } @keyframes shake { 20%, 60% { margin-right: -7px; } 40%, 80% { margin-right: 7px; } }
+@media (prefers-reduced-motion: reduce) { .bar.good .ball, .bar.bad { animation: none; } }
+.say { position: absolute; left: 50%; top: 17%; transform: translateX(-50%); font: 800 clamp(30px, 4.4vw, 58px)/1 var(--display); text-align: center; color: #fff; text-shadow: 0 3px 0 rgba(42,15,23,.75), 0 6px 26px rgba(0,0,0,.5); pointer-events: none; opacity: 0; transition: opacity .2s; white-space: nowrap; }
+.say.on { opacity: 1; }
+
+/* Säädöt */
+.set { position: absolute; right: 24px; top: 20px; width: 268px; } .set summary { padding: 13px 18px; font-weight: 700; font-size: 15px; cursor: pointer; border-radius: 18px; }
+.set .in { padding: 0 14px 14px; display: grid; gap: 12px; } .set label, .set .lb { display: block; font-size: 13px; color: var(--mute); margin-bottom: 5px; }
+.set .seg button { height: 34px; padding: 0 4px; font-size: 13px; } .set .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(0,0,0,.3); } .set .grid2 button { height: 34px; border: 0; border-radius: 9px; background: none; color: var(--mute); font-size: 13px; font-weight: 600; } .set .grid2 button[aria-pressed="true"], .set .grid2 button[aria-checked="true"] { background: var(--gold); color: var(--gold-ink); font-weight: 700; }
+
+.end { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: 260px; padding: 12px; } .end .btn { width: 100%; height: 52px; }
+
+@media (max-width: 820px) {
+  .pig { left: 10px; top: 10px; padding: 10px 14px; } .pig h1 { font-size: 22px; } .order { margin-bottom: 6px; }
+  .set { right: 10px; top: 10px; width: 102px; } .set[open] { width: calc(100vw - 20px); z-index: 3; background: rgba(20,10,14,.97); } .set summary { padding: 12px 14px; font-size: 14px; }
+  .throw { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 10px; gap: 8px; } .styles button { padding: 7px 9px 8px; font-size: 13.5px; }
+  .bar { right: 10px; top: 47%; width: 64px; height: 52vh; } .say { top: 21%; }
+}
+@media (max-height: 700px) and (min-width: 821px) { .pig { padding: 12px 16px; } .pig h1 { font-size: 24px; } .throw { bottom: 12px; } .styles button { padding: 6px 9px 7px; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Areena. Osoita paikka, käännä rullalla tai vetämällä, heitä napsauttamalla."></canvas>
+<div class="ui">
+  <section class="pig box" id="card"><div class="order" id="order"></div><h1 id="who"></h1></section>
+  <section class="throw box" id="throw">
+    <div class="styles" id="styles" role="radiogroup" aria-label="Asento, johon possu heitetään"></div>
+    <div class="act">
+      <button class="turn" id="ccw" aria-label="Käännä vasemmalle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v5h5"/><path d="M5 10a8 8 0 1 1-1 5"/></svg></button>
+      <button class="btn btn-primary" id="go">Heitä</button>
+      <button class="turn" id="cw" aria-label="Käännä oikealle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v5h-5"/><path d="M19 10a8 8 0 1 0 1 5"/></svg></button>
+    </div>
+  </section>
+  <div class="bar box" id="bar" data-kind="len"><div><svg class="len" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5"/></svg><svg class="dir" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg><svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v6h-6"/><path d="M19.5 10A8 8 0 1 0 20 14"/></svg></div><div class="rail"><i class="zone" id="zone"></i><i class="mid"></i><i class="ball" id="ball"></i></div></div>
+  <div class="say" id="say" aria-live="polite"></div>
+  <section class="end box" id="end" hidden><button class="btn btn-primary" id="again">Uusi erä</button></section>
+  <details class="set box" id="set">
+    <summary>Säädöt</summary>
+    <div class="in">
+      <div><span class="lb">Areena</span><div class="grid2" id="arena" role="radiogroup" aria-label="Areena"></div></div>
+      <div><span class="lb">Pallon nopeus</span><div class="seg" id="speed" role="radiogroup" aria-label="Pallon nopeus"><button role="radio" data-v="1.15">Hidas</button><button role="radio" data-v="0.9">Normaali</button><button role="radio" data-v="0.72">Nopea</button></div></div>
+      <div><span class="lb">Omat lisäosat</span><div class="grid2" id="augs"><button aria-pressed="false" data-v="belt">Lyijyvyö</button><button aria-pressed="false" data-v="fins">Evät</button></div></div>
+    </div>
+  </details>
+</div>
+<script type="module" src="./possusota/heitto-sivu.js"></script>
+</body>
+</html>

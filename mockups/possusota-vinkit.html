@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Possusota – ensimmäisen pelin vinkit (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../src/css/base.css">
+<style>
+body { height: 100dvh; display: grid; grid-template-rows: auto 1fr; overflow: hidden; background: #0a0508; }
+.mock { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px; }
+.mock .seg button { height: 34px; font-size: 14px; }
+.again { height: 42px; padding: 0 18px; border: 0; border-radius: 12px; background: rgba(255,255,255,.08); font-weight: 600; font-size: 14px; }
+.stage { display: grid; place-items: center; }
+iframe { width: 100%; height: 100%; border: 0; background: var(--bg-deep); }
+.phone iframe { width: 390px; height: min(100% - 16px, 844px); border-radius: 28px; box-shadow: 0 0 0 2px rgba(255,255,255,.14); }
+@media (max-width: 820px) { .mock .seg + .seg { display: none; } .again { padding: 0 12px; } }
+</style>
+</head>
+<body>
+<!-- Mockupin omat ohjaimet, eivät osa peliä -->
+<nav class="mock">
+  <div class="seg" role="radiogroup" aria-label="Koko"><button role="radio" aria-checked="true" data-s="">Tietokone</button><button role="radio" aria-checked="false" data-s="phone">Puhelin</button></div>
+  <button class="again" id="again">Näytä vinkit uudelleen</button>
+</nav>
+<div class="stage" id="stage"><iframe id="game" title="Possusota" src="../src/possusota-taistelu.html?v=1"></iframe></div>
+<script type="module">
+const frame = document.getElementById("game"), stage = document.getElementById("stage");
+const ready = async (f) => { while (!f()) await new Promise((r) => setTimeout(r, 60)); };
+async function start() {
+  const w = frame.contentWindow, d = w.document;
+  await ready(() => w.__sota?.phase === "aim" && d.getElementById("veil").classList.contains("off"));
+  const js = d.createElement("script"); js.type = "module"; js.textContent = `import { showTips, FIGHT } from "./possusota/vinkit.js"; window.__vinkit = () => showTips(0, FIGHT);`; d.head.append(js);
+  // puhelimen koossa näytetään kosketusnäytön ohje, vaikka painat hiirellä
+  if (stage.classList.contains("phone")) { const t = () => d.body.classList.add("touch"); t(); w.addEventListener("pointerdown", t, true); }
+  await ready(() => w.__vinkit); await new Promise((r) => setTimeout(r, 700)); frame.focus(); w.__vinkit();
+}
+frame.addEventListener("load", start);
+const reload = () => frame.contentWindow.location.reload();
+document.getElementById("again").addEventListener("click", reload);
+for (const b of document.querySelectorAll(".seg button")) b.addEventListener("click", () => {
+  for (const o of b.parentNode.children) o.setAttribute("aria-checked", o === b);
+  stage.className = "stage " + b.dataset.s; reload();
+});
+</script>
+</body>
+</html>

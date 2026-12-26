@@ -1,7 +1,7 @@
 // Liha: irronneet palat, repaleet ja haavat. Muodot rakennetaan kerran ja jaetaan kaikkien possujen kesken.
 // Pala on kuin pala possua: nahka (possun värinen), vaalea ihra ja syinen liha. Mitat ovat yksikkömittoja, koko tulee skaalasta.
-import * as THREE from "../../src/vendor/three.module.js";
-import { COLORS } from "../../src/js/pig-model.js";
+import * as THREE from "../vendor/three.module.js";
+import { COLORS } from "../js/pig-model.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const C = (hex) => new THREE.Color(hex);

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Possusota – areenat (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../src/css/base.css">
+<style>
+body { height: 100dvh; overflow: hidden; background: #1a0b12; transition: background .4s; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#view.drag { cursor: grabbing; } #view.pig { cursor: pointer; }
+.ui { position: fixed; inset: 0; pointer-events: none; }
+.ui > * { pointer-events: auto; }
+.box { background: rgba(20, 10, 14, .8); border-radius: 18px; }
+
+.head { position: absolute; left: 24px; top: 20px; width: 330px; padding: 18px 20px; }
+.head h1 { font-size: 34px; }
+.head p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.5; color: #ecdde2; }
+.size { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13.5px; color: var(--mute); }
+.size > span { white-space: nowrap; }
+.size + .size { border: 0; padding-top: 0; margin-top: 8px; }
+.size b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.tog { flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(255,255,255,.08); color: var(--ink); font-size: 13px; font-weight: 600; }
+.tog[aria-pressed="true"] { background: var(--gold); color: var(--gold-ink); }
+
+.views { position: absolute; right: 24px; top: 20px; background: rgba(20, 10, 14, .8); }
+
+.views button { flex: 0 0 auto; }
+
+.parts { position: absolute; right: 24px; top: 84px; width: 300px; max-height: calc(100dvh - 84px - 150px); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+.part { display: grid; grid-template-columns: 22px 1fr; gap: 0 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 12px; background: none; text-align: left; }
+.part:hover { background: rgba(255,255,255,.05); }
+.part[aria-pressed="true"] { background: rgba(242,184,75,.16); }
+.part .hgt { grid-row: 1 / 3; align-self: center; height: 30px; border-bottom: 2px solid rgba(255,255,255,.35); display: flex; align-items: flex-end; justify-content: center; }
+.part .hgt i { width: 14px; border-radius: 3px 3px 0 0; background: var(--gold); }
+.part .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14.5px; font-weight: 700; }
+.part .top span { font-size: 12.5px; font-weight: 500; color: var(--mute); white-space: nowrap; }
+.part .txt { font-size: 13px; line-height: 1.4; color: var(--mute); }
+.key { display: flex; gap: 14px; padding: 8px 10px 6px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--mute); }
+.key span { display: inline-flex; align-items: flex-end; gap: 6px; }
+.key i { width: 9px; border-radius: 2px 2px 0 0; background: var(--gold); margin-bottom: 3px; }
+
+.maps { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; }
+.map { width: 156px; padding: 8px 8px 7px; border: 0; border-radius: 13px; background: none; color: var(--mute); font-size: 14px; font-weight: 600; }
+.map svg { display: block; width: 100%; height: 78px; margin-bottom: 4px; }
+.map:hover { background: rgba(255,255,255,.05); }
+.map[aria-checked="true"] { background: var(--gold); color: var(--gold-ink); font-weight: 700; }
+.map .fl { fill: rgba(255,255,255,.12); } .map .l1 { fill: #d9bcc7; opacity: .55; } .map .l2 { fill: #fbeff3; } .map .l0 { fill: rgba(255,255,255,.13); }
+.map[aria-checked="true"] .fl { fill: rgba(42,15,23,.16); } .map[aria-checked="true"] .l1 { fill: #2a0f17; opacity: .45; } .map[aria-checked="true"] .l2 { fill: #2a0f17; } .map[aria-checked="true"] .l0 { fill: rgba(42,15,23,.14); }
+
+.sees { position: absolute; left: 24px; bottom: 164px; width: 330px; padding: 14px 16px; }
+.sees strong { display: block; font-size: 15px; }
+.sees p { margin: 2px 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--mute); }
+.sees .seg button { height: 36px; font-size: 14px; }
+.hint { position: absolute; left: 24px; bottom: 28px; max-width: 250px; font-size: 13px; line-height: 1.45; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
+
+@media (max-width: 1240px) { .hint { display: none; } }
+@media (max-width: 900px) {
+  .head { left: 12px; right: 12px; top: 12px; width: auto; padding: 12px 14px; } .head h1 { font-size: 27px; } .head p { font-size: 13.5px; margin-top: 4px; } .size { margin-top: 8px; padding-top: 8px; }
+  .views { right: auto; left: 12px; top: auto; bottom: 276px; } .views button { height: 36px; padding: 0 10px; font-size: 13.5px; }
+  .parts { left: 12px; right: 12px; top: auto; bottom: 142px; width: auto; max-height: none; flex-direction: row; overflow-x: auto; scroll-snap-type: x proximity; }
+  .part { flex: 0 0 236px; align-content: start; scroll-snap-align: start; } .key { display: none; }
+  .maps { left: 12px; right: 12px; bottom: 12px; transform: none; } .map { width: auto; flex: 1; padding: 6px 2px; font-size: 12px; line-height: 1.2; } .map svg { height: 46px; }
+  .sees { left: 12px; right: 12px; width: auto; bottom: 328px; padding: 10px 12px; } .sees p { margin-bottom: 6px; }
+}
+@media (max-height: 760px) and (min-width: 901px) { .parts { max-height: calc(100dvh - 84px - 20px); } .maps { left: 374px; transform: none; } .map { width: 116px; font-size: 13px; } .map svg { height: 54px; } .sees { bottom: 20px; } .hint { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Areena 3D-näkymänä. Vedä kääntääksesi."></canvas>
+<div class="ui">
+  <section class="head box" aria-live="polite">
+    <h1 id="name"></h1>
+    <p id="idea"></p>
+    <div class="size"><span id="dims"></span><button class="tog" id="cmp" aria-pressed="false">Nykyinen pöytä</button></div>
+    <div class="size"><span id="land"></span><button class="tog" id="lnd" aria-pressed="false">Heittopaikat</button></div>
+  </section>
+  <div class="views seg" id="views" role="radiogroup" aria-label="Kuvakulma">
+    <button role="radio" data-v="game" aria-checked="true">Peli</button><button role="radio" data-v="top" aria-checked="false">Ylhäältä</button><button role="radio" data-v="low" aria-checked="false">Maasta</button>
+  </div>
+  <div class="parts box" id="parts"></div>
+  <section class="sees box" id="sees" hidden>
+    <strong id="seesT" aria-live="polite"></strong><p id="seesP"></p>
+    <div class="seg" id="pose" role="radiogroup" aria-label="Asento"><button role="radio" data-p="0" aria-checked="true">Seisoo</button><button role="radio" data-p="1" aria-checked="false">Makaa</button></div>
+  </section>
+  <p class="hint" id="hint">Paina possua, niin näet mihin se voi ampua. Siirrä possua vetämällä.</p>
+  <div class="maps box" id="maps" role="radiogroup" aria-label="Areena"></div>
+</div>
+<script type="module">
+import * as THREE from "../src/vendor/three.module.js";
+import { makePigMesh, colorPig } from "../src/js/pig-model.js";
+import { PIG, S, TABLE_R } from "../src/js/physics.js";
+import { ARENAS, LAND, buildArena, inArena, hits, outline, room } from "../src/possusota/areenat.js";
+
+const $ = (id) => document.getElementById(id), canvas = $("view"), PI = Math.PI;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const num = (v, d = 1) => v.toFixed(d).replace(".", ",").replace(",0", "");
+await document.fonts?.load("800 90px 'Baloo 2'").catch(() => {});   // fontti pintakuvioita varten
+
+const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.5, 200);
+const hemi = new THREE.HemisphereLight(); const sun = new THREE.DirectionalLight(); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 19, bottom: -19, near: 1, far: 62 });
+const fill = new THREE.DirectionalLight(0xffffff, 0.18); fill.position.set(5, 6, 14); scene.add(hemi, sun, fill);
+
+// ---- Possut ----
+const pigs = ["me", "me", "ai", "ai"].map((team) => { const p = makePigMesh(); colorPig(p, team === "me" ? "pink" : "blue"); p.team = team; scene.add(p.g); p.g.traverse((o) => (o.userData.pig = p)); return p; });
+let A = null, sel = null, part = null, dirty = 3;
+function put(p) {
+  p.g.position.set(p.x, A.h(p.x, p.z) + (p.pose ? PIG.w : PIG.h + PIG.legP) * S, p.z);
+  p.g.rotation.set(0, 0, 0); p.g.rotateY(p.rot); if (p.pose) p.g.rotateX(-PI / 2);
+  touch(true);
+}
+const touch = (shadow) => { dirty = Math.max(dirty, 2); if (shadow) R.shadowMap.needsUpdate = true; };
+
+// ---- Näkyvyys: säteet possusta, kunnes esine, maasto tai kentän reuna katkaisee ----
+const RANGE = 9, RAYS = 240, STEPS = 60, fanG = new THREE.BufferGeometry(), fanP = new Float32Array((RAYS + 1) * (STEPS + 1) * 3), idx = [];
+for (let i = 0; i < RAYS; i++) for (let j = 0; j < STEPS; j++) { const k = i * (STEPS + 1) + j; idx.push(k, k + 1, k + STEPS + 1, k + 1, k + STEPS + 2, k + STEPS + 1); }
+fanG.setAttribute("position", new THREE.BufferAttribute(fanP, 3)); fanG.setIndex(idx);
+const fanM = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+const fan = new THREE.Mesh(fanG, fanM); fan.frustumCulled = false; fan.visible = false; fan.renderOrder = 2; scene.add(fan);
+const eyeOf = (p) => A.h(p.x, p.z) + (p.pose ? 0.55 : 1.35);
+// Palauttaa matkan, jonka possu näkee suuntaan a kohteen korkeudelle
+function sight(p, a, max, aimY = null) {
+  const eye = eyeOf(p), dx = Math.cos(a), dz = Math.sin(a), st = RANGE / STEPS;
+  for (let d = st; d <= max; d += st) {
+    const x = p.x + dx * d, z = p.z + dz * d, y = aimY === null ? eye : eye + (aimY - eye) * (d / max);
+    if (Math.abs(x) > A.hw + 0.1 || Math.abs(z) > A.hd + 0.1 || (aimY === null && !A.hole && !inArena(A, x, z))) return d;
+    if (A.h(x, z) > y) return d;
+    for (const o of A.items) if (o.h && !o.thin && (o.y || 0) + o.h > y && hits(o, x, z) && !hits(o, p.x, p.z)) return d;
+  }
+  return max;
+}
+function look() {
+  fan.visible = !!sel; $("sees").hidden = !sel; $("hint").hidden = !!sel; if (!sel) { touch(); return; }
+  for (let i = 0; i <= RAYS; i++) {
+    const a = (i / RAYS) * 2 * PI, L = sight(sel, a, RANGE);
+    for (let j = 0; j <= STEPS; j++) { const d = Math.min(L, (j / STEPS) * RANGE), x = sel.x + Math.cos(a) * d, z = sel.z + Math.sin(a) * d, k = (i * (STEPS + 1) + j) * 3; fanP[k] = x; fanP[k + 1] = A.h(x, z) + 0.06; fanP[k + 2] = z; }
+  }
+  fanG.attributes.position.needsUpdate = true; fanM.color.setHex(sel.team === "me" ? 0xf48fa8 : 0x7fb2e8);
+  const foes = pigs.filter((q) => q.team !== sel.team).map((q) => { const d = Math.hypot(q.x - sel.x, q.z - sel.z); return { d, free: sight(sel, Math.atan2(q.z - sel.z, q.x - sel.x), d, A.h(q.x, q.z) + (q.pose ? 0.6 : 0.95)) >= d - 1e-6 }; });
+  const n = foes.filter((f) => f.free && f.d <= RANGE).length, far = foes.filter((f) => f.d > RANGE).length, hid = foes.filter((f) => !f.free && f.d <= RANGE).length;
+  $("seesT").textContent = `${sel.team === "me" ? "Sinun possusi" : "Clauden possu"} näkee ${n} / 2 vihollista`;
+  $("seesP").textContent = [hid && `${hid} suojan takana`, far && `${far} liian kaukana`].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) || "Molemmat ovat ammuttavissa";
+  $("seesP").textContent += `. Alue näyttää kantaman ${RANGE}.`;
+  $("pose").querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", +b.dataset.p === sel.pose));
+  touch();
+}
+
+// ---- Nykyisen pöydän koko ja valitun esineen renkaat ----
+const dash = (r, n, w) => { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xf2b84b, depthTest: false, transparent: true }); for (let i = 0; i < n; i++) { const o = new THREE.Mesh(new THREE.RingGeometry(r - w, r, 6, 1, (i / n) * 2 * PI, (PI / n) * 1.2), m); g.add(o); } g.rotation.x = -PI / 2; g.position.y = 0.1; g.renderOrder = 5; g.children.forEach((c) => (c.renderOrder = 5)); return g; };
+const old = dash(TABLE_R, 48, 0.12); old.visible = false; scene.add(old);
+const spots = new THREE.Group(), spotM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), spotE = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }); spots.visible = false; scene.add(spots);
+function showSpots() { spots.clear(); for (const [x, z] of A.spots) for (const [g, m] of [[new THREE.RingGeometry(0.01, LAND, 72, 24), spotM], [new THREE.RingGeometry(LAND - 0.09, LAND, 96), spotE]]) { g.rotateX(-PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, A.h(p.getX(i) + x, p.getZ(i) + z) + 0.09); const o = new THREE.Mesh(g, m); o.position.set(x, 0, z); o.renderOrder = 2; spots.add(o); } }
+const marks = new THREE.Group(), markM = new THREE.MeshBasicMaterial({ color: 0xf2b84b, transparent: true, depthTest: false, side: THREE.DoubleSide }); scene.add(marks);
+function showPart(k) {
+  part = k; marks.clear();
+  $("parts").querySelectorAll(".part").forEach((b) => b.setAttribute("aria-pressed", b.dataset.k === k));
+  if (k) for (const o of A.items) if (o.key === k) { const r = (o.r || Math.hypot(o.w, o.d) / 2) + 0.2, m = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.13, 64), markM); m.rotation.x = -PI / 2; m.position.set(o.x, Math.max(0, A.h(o.x, o.z)) + 0.12, o.z); m.renderOrder = 6; m.userData.o = o; marks.add(m); }
+  touch();
+}
+
+// ---- Kamera ----
+const now = { yaw: 0, pitch: 0.9, dist: 40, x: 0, y: 0, z: 0 }, goal = { ...now }; let view = "game";
+function fit() {
+  const w = innerWidth, h = innerHeight, wide = w > 900; R.setSize(w, h, false); cam.aspect = w / h;
+  const useW = wide ? Math.max(0.5, (w - 430) / w) : 1, t = Math.tan((cam.fov * PI) / 360); cam.userData = { base: Math.max((A.hw + 0.6) / (t * cam.aspect * useW) + (view === "top" ? 0 : 4), (A.hd * 1.05) / (t * (wide ? 0.66 : 0.42))) };
+  // paneelit vievät oikean reunan ja alareunan, joten kuvan keskikohta siirtyy
+  cam.setViewOffset(w, h, wide ? (w > 1240 ? 60 : 20) : 0, wide ? h * 0.045 : h * 0.07, w, h); cam.updateProjectionMatrix();
+}
+function setView(v) {
+  view = v; $("views").querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", b.dataset.v === v)); fit();
+  const b = cam.userData.base; Object.assign(goal, v === "game" ? { yaw: 0, pitch: 0.87, dist: b, x: 0, y: 0, z: 0 } : v === "top" ? { yaw: 0, pitch: PI / 2 - 0.001, dist: b, x: 0, y: 0, z: 0 } : { yaw: 0.35, pitch: 0.13, dist: Math.min(b * 0.62, 34), x: 0, y: 1.2, z: 0 });
+  if (Math.abs(now.yaw - goal.yaw) > PI) now.yaw %= 2 * PI; if (reduce) Object.assign(now, goal); touch();
+}
+
+// ---- Kentän vaihto ----
+function open(id) {
+  if (A) { scene.remove(A.root); }
+  A = ARENAS.find((a) => a.id === id) || ARENAS[0]; scene.add(buildArena(A)); sel = null;
+  document.body.style.background = A.sky; hemi.color.setHex(A.hemi[0]); hemi.groundColor.setHex(A.hemi[1]); hemi.intensity = A.hemi[2]; sun.color.setHex(A.sun[0]); sun.intensity = A.sun[1]; sun.position.set(...A.sun[2]).multiplyScalar(1.6);
+  A.pigs.forEach(([, x, z, rot, pose], i) => { Object.assign(pigs[i], { x, z, rot, pose }); put(pigs[i]); });
+  $("name").textContent = A.name; $("idea").textContent = A.idea;
+  $("dims").innerHTML = `<b>${num(A.hw * 2, 0)} × ${num(A.hd * 2, 0)}</b>, pinta-ala <b>${num(A.area / (PI * TABLE_R ** 2))}×</b>`; $("land").textContent = `${A.spots.length} väljää paikkaa`; showSpots();
+  $("parts").innerHTML = Object.entries(A.parts).map(([k, [n, c, hp, t]]) => `<button class="part" data-k="${k}" aria-pressed="false"><span class="hgt"><i style="height:${[0, 12, 26][c]}px"></i></span><span class="top">${n}<span>${hp}</span></span><span class="txt">${t}</span></button>`).join("")
+    + `<div class="key"><span><i style="height:7px"></i>Matala suoja</span><span><i style="height:15px"></i>Korkea suoja</span></div>`;
+  $("parts").scrollTo(0, 0);
+  $("maps").querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", b.dataset.id === A.id));
+  history.replaceState(null, "", `?a=${A.id}`); showPart(null); look(); setView(view); touch(true);
+}
+$("maps").innerHTML = ARENAS.map((a) => {
+  buildArena(a); const lvl = (o) => a.parts[o.key]?.[1] ?? 0;
+  const items = a.items.map((o) => o.r ? `<circle class="l${lvl(o)}" cx="${o.x}" cy="${o.z}" r="${o.r}"/>` : `<rect class="l${lvl(o)}" x="${-o.w / 2}" y="${-o.d / 2}" width="${o.w}" height="${o.d}" rx=".2" transform="translate(${o.x} ${o.z}) rotate(${(-o.rot * 180) / PI})"/>`).join("");
+  const hole = a.hole ? `M${-a.hole[0]} ${-a.hole[1]}v${2 * a.hole[1]}h${2 * a.hole[0]}v${-2 * a.hole[1]}z` : "";
+  return `<button class="map" role="radio" data-id="${a.id}" aria-checked="false"><svg viewBox="-18.8 -12.6 37.6 25.2" aria-hidden="true"><path class="fl" fill-rule="evenodd" d="M${outline(a).map((p) => p.map((v) => v.toFixed(2)).join(" ")).join("L")}z${hole}"/>${items}</svg>${a.name}</button>`;
+}).join("");
+
+$("maps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) open(b.dataset.id); });
+$("parts").addEventListener("click", (e) => { const b = e.target.closest(".part"); if (b) showPart(part === b.dataset.k ? null : b.dataset.k); });
+$("views").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); });
+$("pose").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && sel) { sel.pose = +b.dataset.p; put(sel); look(); } });
+$("lnd").addEventListener("click", () => { spots.visible = !spots.visible; $("lnd").setAttribute("aria-pressed", spots.visible); touch(); });
+$("cmp").addEventListener("click", () => { old.visible = !old.visible; $("cmp").setAttribute("aria-pressed", old.visible); touch(); });
+for (const g of document.querySelectorAll('[role="radiogroup"]')) g.addEventListener("keydown", (e) => { const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!s) return; e.preventDefault(); const l = [...g.querySelectorAll("button")], b = l[(l.indexOf(document.activeElement) + s + l.length) % l.length]; b.focus(); b.click(); });
+
+// ---- Osoitin: possun siirto, esineen valinta, kameran kääntö ----
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), at = new THREE.Vector3(), ptr = new Map(); let grab = null, moved = 0, pinch = 0;
+const aim = (e) => ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), cam);
+const pigAt = (e) => { aim(e); return ray.intersectObjects(pigs.map((p) => p.g), true)[0]?.object.userData.pig; };
+canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (ptr.size === 1) grab = pigAt(e) || null; else grab = null; canvas.classList.add("drag"); pinch = 0; });
+canvas.addEventListener("pointermove", (e) => {
+  const p = ptr.get(e.pointerId); if (!p) { if (e.pointerType === "mouse") canvas.classList.toggle("pig", !!pigAt(e)); return; }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoom(pinch / d, { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }); pinch = d; return; }
+  if (moved < 5) return;
+  if (grab) { aim(e); if (ray.ray.intersectPlane(plane, at) && inArena(A, at.x, at.z, 0.7) && !A.items.some((o) => o.h > 0.5 && hits(o, at.x, at.z, 0.55))) { grab.x = at.x; grab.z = at.z; sel = grab; put(grab); look(); } return; }
+  goal.yaw -= dx * 0.006; goal.pitch = Math.min(PI / 2 - 0.001, Math.max(0.06, goal.pitch + dy * 0.005)); touch();
+});
+// lähennys menee osoittimen kohtaan, loitonnus palaa keskelle
+const zoom = (k, e) => {
+  const b = cam.userData.base, d = Math.min(b * 1.25, Math.max(5, goal.dist * k)), f = d / goal.dist; goal.dist = d;
+  if (f < 1 && e) { aim(e); if (ray.ray.intersectPlane(plane, at)) { goal.x += (Math.max(-A.hw, Math.min(A.hw, at.x)) - goal.x) * (1 - f); goal.z += (Math.max(-A.hd, Math.min(A.hd, at.z)) - goal.z) * (1 - f); } }
+  else if (f > 1) { const t = Math.min(1, Math.max(0, (b - d) / Math.max(0.01, b - d / f))); goal.x *= t; goal.z *= t; }
+  touch();
+};
+const up = (e) => {
+  if (!ptr.delete(e.pointerId)) return; pinch = 0; if (!ptr.size) canvas.classList.remove("drag");
+  if (moved < 5 && e.type === "pointerup") {
+    if (grab) { sel = sel === grab ? null : grab; look(); }
+    else { aim(e); let o = ray.intersectObjects(A.objs.children, true)[0]?.object; while (o && !o.userData.key) o = o.parent; if (o) { const k = o.userData.key; showPart(part === k ? null : k); $("parts").querySelector(`[data-k="${k}"]`).scrollIntoView({ block: "nearest", inline: "nearest" }); } else { sel = null; look(); showPart(null); } }
+  }
+  grab = null;
+};
+canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012), e); }, { passive: false });
+addEventListener("resize", () => { fit(); goal.dist = Math.min(goal.dist, cam.userData.base * 1.25); if (view !== "low") goal.dist = cam.userData.base; touch(); });
+
+// ---- Silmukka: piirretään vain, kun jokin muuttuu ----
+let last = performance.now(), clock = 0;
+function loop(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t; const k = reduce ? 1 : 1 - Math.exp(-dt * 7);
+  for (const q in goal) { const d = goal[q] - now[q]; if (Math.abs(d) > 1e-4) { now[q] += d * k; dirty = Math.max(dirty, 1); } }
+  if (A.tick && !reduce) { clock += dt; A.tick(clock); R.shadowMap.needsUpdate = true; for (const m of marks.children) m.position.set(m.userData.o.x, m.position.y, m.userData.o.z); if (sel) look(); dirty = 1; }
+  if (part && !reduce) { markM.opacity = 0.7 + 0.3 * Math.sin(t / 260); dirty = Math.max(dirty, 1); } else markM.opacity = 1;
+  if (dirty > 0) { dirty--; cam.position.set(now.x + Math.sin(now.yaw) * Math.cos(now.pitch) * now.dist, now.y + Math.sin(now.pitch) * now.dist, now.z + Math.cos(now.yaw) * Math.cos(now.pitch) * now.dist); cam.lookAt(now.x, now.y, now.z); R.render(scene, cam); }
+  requestAnimationFrame(loop);
+}
+open(new URLSearchParams(location.search).get("a")); Object.assign(now, goal); window.__ar = { goal, now, pigs, scene, ARENAS, hits, room, touch, get A() { return A; } };
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
